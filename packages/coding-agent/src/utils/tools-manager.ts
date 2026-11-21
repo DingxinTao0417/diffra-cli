@@ -307,6 +307,59 @@ async function downloadTool(tool: "fd" | "rg"): Promise<string> {
 	return binaryPath;
 }
 
+type SandboxHelperTarget = "x86_64-pc-windows-msvc" | "aarch64-pc-windows-msvc";
+
+// diffra-sandbox.exe comes from diffra's own releases, tagged `sandbox-v<version>` by the build-sandbox-helper
+// workflow. Pinned like fd and ripgrep: after a helper release, copy the hashes from the workflow's SHA256SUMS.
+// Until a target has a hash, it has no download and only DIFFRA_SANDBOX_HELPER can supply the helper.
+const SANDBOX_HELPER = {
+	repo: "DingxinTao0417/diffra-cli",
+	version: "0.1.0",
+	sha256: {} as Partial<Record<SandboxHelperTarget, string>>,
+};
+
+/**
+ * Path of the Windows sandbox helper: `DIFFRA_SANDBOX_HELPER` when set, otherwise the pinned release in the
+ * bin folder, downloaded on first use. Rejects when no helper can be found or downloaded.
+ */
+export async function ensureSandboxHelper(): Promise<string> {
+	const override = process.env.DIFFRA_SANDBOX_HELPER;
+	if (override) return override;
+	const binaryPath = join(TOOLS_DIR, `diffra-sandbox-${SANDBOX_HELPER.version}.exe`);
+	if (existsSync(binaryPath)) return binaryPath;
+
+	const target =
+		arch() === "arm64" ? "aarch64-pc-windows-msvc" : arch() === "x64" ? "x86_64-pc-windows-msvc" : undefined;
+	const sha256 = target ? SANDBOX_HELPER.sha256[target] : undefined;
+	if (!target || !sha256) {
+		throw new Error(
+			`No diffra-sandbox ${SANDBOX_HELPER.version} download exists for Windows ${arch()}. Build native/windows-sandbox and set DIFFRA_SANDBOX_HELPER to the built diffra-sandbox.exe.`,
+		);
+	}
+	if (isOfflineModeEnabled()) {
+		throw new Error("diffra-sandbox.exe is not installed and offline mode is enabled, so it cannot be downloaded.");
+	}
+
+	const assetName = `diffra-sandbox-${SANDBOX_HELPER.version}-${target}.zip`;
+	const url = `https://github.com/${SANDBOX_HELPER.repo}/releases/download/sandbox-v${SANDBOX_HELPER.version}/${assetName}`;
+	const archive = await downloadVerifiedArchive(url, assetName, sha256);
+	mkdirSync(TOOLS_DIR, { recursive: true });
+	const extractDir = join(TOOLS_DIR, `extract_tmp_diffra-sandbox_${process.pid}_${Date.now()}`);
+	const archivePath = join(TOOLS_DIR, assetName);
+	mkdirSync(extractDir, { recursive: true });
+	writeFileSync(archivePath, archive);
+	try {
+		extractZipArchive(archivePath, extractDir, assetName);
+		const extracted = findBinaryRecursively(extractDir, "diffra-sandbox.exe");
+		if (!extracted) throw new Error(`diffra-sandbox.exe not found in ${assetName}`);
+		renameSync(extracted, binaryPath);
+	} finally {
+		rmSync(archivePath, { force: true });
+		rmSync(extractDir, { recursive: true, force: true });
+	}
+	return binaryPath;
+}
+
 // Termux package names for tools
 const TERMUX_PACKAGES: Record<string, string> = {
 	fd: "fd",

@@ -59,6 +59,11 @@ export const SETTINGS_DEFAULTS = {
 		inlineBudget: 3000,
 	},
 	approvalMode: "yolo",
+	sandbox: {
+		mode: "off",
+		network: false,
+		windows: "unelevated",
+	},
 	memory: {
 		enableManagedAutoMemory: true,
 		enableManagedAutoDream: true,

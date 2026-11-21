@@ -10,6 +10,7 @@ import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
 import { type ApprovalMode, isApprovalMode } from "./approval-mode.ts";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS, parseHttpIdleTimeoutMs } from "./http-dispatcher.ts";
+import type { SandboxConfig } from "./sandbox/policy.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import type {
 	CacheWarmingMode,
@@ -19,12 +20,14 @@ import type {
 	MermaidRenderingMode,
 	PackageSource,
 	QuietStartup,
+	SandboxMode,
 	SessionShareDestination,
 	Settings,
 	ThinkingBudgetsSettings,
 	TransportSetting,
 	TuiMode,
 	WarningSettings,
+	WindowsSandboxBackend,
 } from "./settings-schema.ts";
 
 export type {
@@ -55,6 +58,9 @@ export type {
 } from "./settings-schema.ts";
 /** Cache-warming profile. "idle" also warms between agent runs. */
 export const CACHE_WARMING_MODES = ["off", "streaming", "idle"] as const satisfies readonly CacheWarmingMode[];
+
+const SANDBOX_MODES = ["off", "read-only", "workspace-write"] as const satisfies readonly SandboxMode[];
+const WINDOWS_SANDBOX_BACKENDS = ["unelevated", "elevated"] as const satisfies readonly WindowsSandboxBackend[];
 
 const DEFAULT_COMPACTION_TOKEN_SETTINGS: Required<CompactionModelOverride> = {
 	reserveTokens: SETTINGS_DEFAULTS.compaction.reserveTokens,
@@ -972,6 +978,23 @@ export class SettingsManager {
 		this.globalSettings.cacheWarming = mode;
 		this.markModified("cacheWarming");
 		this.save();
+	}
+
+	/** Read from global settings only, so the settings of a project cannot loosen the sandbox. */
+	getSandboxSettings(): SandboxConfig {
+		const sandbox = this.globalSettings.sandbox;
+		const mode = sandbox?.mode;
+		const windows = sandbox?.windows;
+		const writableRoots = sandbox?.writableRoots;
+		return {
+			mode: mode !== undefined && SANDBOX_MODES.includes(mode) ? mode : SETTINGS_DEFAULTS.sandbox.mode,
+			network: sandbox?.network === true,
+			writableRoots: Array.isArray(writableRoots) ? writableRoots.filter((root) => typeof root === "string") : [],
+			windows:
+				windows !== undefined && WINDOWS_SANDBOX_BACKENDS.includes(windows)
+					? windows
+					: SETTINGS_DEFAULTS.sandbox.windows,
+		};
 	}
 
 	getProviderRetrySettings(): { timeoutMs?: number; maxRetries?: number; maxRetryDelayMs: number } {

@@ -72,6 +72,10 @@
               "path": "approval-modes.md"
             },
             {
+              "title": "Sandbox Commands and Edits",
+              "path": "sandbox.md"
+            },
+            {
               "title": "Fetch and Search the Web",
               "path": "web-tools.md"
             },

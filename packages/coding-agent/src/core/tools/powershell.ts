@@ -1,5 +1,6 @@
 import { win32 } from "node:path";
 import { getPowerShellConfig } from "../../utils/shell.ts";
+import type { SandboxPolicyResolver } from "../sandbox/policy.ts";
 import {
 	type BashOperations,
 	type BashSpawnContext,
@@ -36,9 +37,9 @@ export type PowerShellToolDetails = BashToolDetails;
 export type PowerShellToolInput = BashToolInput;
 
 export interface PowerShellToolOptions
-	extends Pick<BashToolOptions, "operations" | "exposeSessionEnvironment" | "spawnHook"> {}
+	extends Pick<BashToolOptions, "operations" | "exposeSessionEnvironment" | "spawnHook" | "sandbox"> {}
 
-export function createLocalPowerShellOperations(): PowerShellOperations {
+export function createLocalPowerShellOperations(sandbox?: SandboxPolicyResolver): PowerShellOperations {
 	return {
 		exec: async (command, cwd, options) => {
 			const shellConfig = getPowerShellConfig();
@@ -47,7 +48,7 @@ export function createLocalPowerShellOperations(): PowerShellOperations {
 				win32.basename(shellConfig.shell).toLowerCase() === "powershell.exe" && !command.endsWith("`")
 					? WINDOWS_POWERSHELL_EXIT_SUFFIX
 					: "";
-			return createLocalShellOperations("PowerShell", () => shellConfig).exec(
+			return createLocalShellOperations("PowerShell", () => shellConfig, sandbox).exec(
 				`${UTF8_OUTPUT_PREFIX}${command}${suffix}`,
 				cwd,
 				options,
@@ -64,16 +65,14 @@ const powershellToolConfig: ShellToolConfig = {
 	promptSnippet: powershellToolSystemPromptContribution.snippet,
 	promptGuidelines: powershellToolSystemPromptContribution.guidelines,
 	tempFilePrefix: "diffra-powershell",
+	createLocalOperations: (_options, sandbox) => createLocalPowerShellOperations(sandbox),
 };
 
 export function createPowerShellToolDefinition(
 	cwd: string,
 	options?: PowerShellToolOptions,
 ): ReturnType<typeof createShellToolDefinition> {
-	return createShellToolDefinition(cwd, powershellToolConfig, {
-		...options,
-		operations: options?.operations ?? createLocalPowerShellOperations(),
-	});
+	return createShellToolDefinition(cwd, powershellToolConfig, options);
 }
 
 export function createPowerShellTool(cwd: string, options?: PowerShellToolOptions): ReturnType<typeof createBashTool> {

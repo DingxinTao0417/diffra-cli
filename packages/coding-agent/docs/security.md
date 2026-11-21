@@ -1,6 +1,6 @@
 # Run Diffra safely
 
-Treat model-generated commands and code as untrusted. Diffra can read, change, and execute files with the permissions of the account that started it, and by default it does not ask for approval before tool calls. [Approval modes](approval-modes.md) can make it ask, let a classifier decide, or keep a session read-only, but they only decide which calls run, not what an allowed call can reach. Extensions, package installers, language servers, and other child processes run with those same permissions unless an operating-system or virtualization boundary restricts them.
+Treat model-generated commands and code as untrusted. Diffra can read, change, and execute files with the permissions of the account that started it, and by default it does not ask for approval before tool calls. [Approval modes](approval-modes.md) can make it ask, let a classifier decide, or keep a session read-only, but they only decide which calls run, not what an allowed call can reach. The optional [sandbox](sandbox.md) limits what the model's commands and edits can write and whether they reach the network. Extensions, package installers, language servers, and other child processes run with those same permissions unless an operating-system or virtualization boundary restricts them.
 
 Files, comments, instructions, command output, and model responses can steer the model through prompt injection. Project trust controls which project resources load at startup, but it does not make that content or the resulting actions safe.
 
@@ -15,6 +15,7 @@ Different ways of running Diffra place different limits on what generated comman
 | Directly, with the permissions of its operating-system user | Anything that user cannot access. A dedicated user account can narrow those permissions, but Diffra still shares the operating system and network with other users. |
 | Entirely inside a container, virtual machine, or sandbox | Host files and processes that you do not expose to the environment. Credentials and network services remain accessible if you make them available inside it. This is usually the strongest practical option. |
 | Outside the isolated environment, with only its built-in tools running inside | Host resources are protected from actions performed through those tools. Diffra itself and other extensions remain outside the boundary, so this is a narrower form of isolation. |
+| Directly, with the built-in [sandbox](sandbox.md) on | Files outside the writable folders, and the network when it is off, from the model's commands and edits. Reads stay open except on Windows with the elevated backend, and the unelevated Windows backend does not stop deletes. Extensions, MCP servers, and hooks run outside it. |
 
 The working folder controls resource discovery and the default location for tools, but it does not prevent commands from accessing other paths available to the Diffra process.
 
@@ -96,4 +97,4 @@ These practices do not replace isolation, but they reduce exposure or make recov
 
 Follow the repository [Security Policy](https://github.com/DingxinTao0417/diffra-cli/blob/main/SECURITY.md). Do not open a public issue for a security-sensitive report.
 
-Expected local-agent behavior, prompt injection from untrusted content, lack of a built-in sandbox, and behavior from user-installed extensions or skills are generally outside the security boundary unless the report demonstrates a privilege-boundary bypass or access that the local user did not already have.
+Expected local-agent behavior, prompt injection from untrusted content, the documented limits of the built-in sandbox, and behavior from user-installed extensions or skills are generally outside the security boundary unless the report demonstrates a privilege-boundary bypass or access that the local user did not already have.

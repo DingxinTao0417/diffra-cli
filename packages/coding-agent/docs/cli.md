@@ -16,6 +16,7 @@ diffra auth login <provider> [--api-key] [--no-browser]
 diffra auth logout <provider>
 diffra auth <check|print-api-key|print-bearer-token> [options]
 diffra mcp <add|remove|list|login|logout> [options]
+diffra sandbox <setup|uninstall|status>
 ```
 
 <a id="modes"></a>
@@ -367,3 +368,13 @@ These commands work outside a session, so agents can run them through `bash`. Se
 `add` and `remove` change `~/.diffra/agent/mcp.json`, or `.diffra/mcp.json` in the current directory with `--local` (`-l`). `add` also takes `--exposure <mode>` (see [Exposure](mcp.md#control-tool-exposure)) and `--description <text>` and does not connect; run `diffra mcp list` to check the server.
 
 Project `.diffra/mcp.json` files are only read for projects that are already trusted.
+
+## Sandbox commands
+
+See [Sandbox Commands and Edits](sandbox.md).
+
+| Command | Description |
+|---|---|
+| `diffra sandbox status` | Print the sandbox settings in effect, and on Windows whether the elevated sandbox is set up |
+| `diffra sandbox setup` | Windows only: create the sandbox users, group, and firewall rule as administrator, and grant the users read access to your profile |
+| `diffra sandbox uninstall` | Windows only: remove what `setup` created, as administrator |

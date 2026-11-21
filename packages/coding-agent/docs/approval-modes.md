@@ -12,7 +12,7 @@ Approval modes decide which tool calls run without asking. Diffra starts in `yol
 
 Local read-only tools are `read`, `grep`, `find`, `ls`, `todo_write`, `tool_search`, `codemode` (its calls are checked one by one), and tools whose annotations mark them read-only without reaching the web. `web_fetch`, `web_search`, and read-only tools that reach the web run in plan mode but ask in `default` and `auto-edit` mode.
 
-Approval modes come from the built-in extension `builtin:approval`. Disabling it (`-builtin:approval` in the `extensions` setting, or `--no-extensions`) removes the checks, so every call runs as in `yolo` mode. They do not restrict what an allowed call can reach; see [Run Diffra Safely](security.md).
+Approval modes come from the built-in extension `builtin:approval`. Disabling it (`-builtin:approval` in the `extensions` setting, or `--no-extensions`) removes the checks, so every call runs as in `yolo` mode. They do not restrict what an allowed call can reach; the [sandbox](sandbox.md) does, and in `default`, `auto-edit`, and `auto` mode Diffra asks before running an action the sandbox blocked without it. See [Run Diffra Safely](security.md).
 
 ## Change the mode
 

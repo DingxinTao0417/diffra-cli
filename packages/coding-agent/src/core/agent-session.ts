@@ -95,6 +95,7 @@ import {
 	type ContextUsage,
 	type ExecuteToolOptions,
 	type ExtensionCommandContextActions,
+	type ExtensionContext,
 	type ExtensionErrorListener,
 	type ExtensionMode,
 	ExtensionRunner,
@@ -129,6 +130,9 @@ import type { ModelRuntime } from "./model-runtime.ts";
 import { NestedToolCallRunner } from "./nested-tool-calls.ts";
 import { expandPromptTemplate, type PromptTemplate } from "./prompt-templates.ts";
 import type { ResourceExtensionPaths, ResourceLoader } from "./resource-loader.ts";
+import type { SandboxEscalationRequest, SandboxOptions } from "./sandbox/escalation.ts";
+import { resolveSandboxPolicy } from "./sandbox/policy.ts";
+import { sandboxReplacesBashWithPowerShell } from "./sandbox/windows.ts";
 import { exportSessionToJsonl } from "./session-export.ts";
 import {
 	type BranchSummaryEntry,
@@ -1624,8 +1628,32 @@ export class AgentSession {
 		}
 	}
 
+	/**
+	 * Ask whether one action the sandbox denied may run without it. Only modes that ask before risky actions ask
+	 * here: YOLO and plan mode keep the denial, and so does a run without a UI to ask in.
+	 */
+	private async _approveUnsandboxed(
+		request: SandboxEscalationRequest,
+		ctx: ExtensionContext | undefined,
+	): Promise<boolean> {
+		const mode = this.approvalMode;
+		if (mode === "yolo" || mode === "plan" || !ctx?.hasUI) return false;
+		const action =
+			request.kind === "command"
+				? `this command:\n\n  ${request.command.slice(0, 300)}`
+				: `writing ${request.path}:\n\n  ${request.reason}`;
+		const yes = "Yes, run it without the sandbox once";
+		const answer = await ctx.ui.select(`The sandbox blocked ${action}\n\nRun it without the sandbox?`, [yes, "No"], {
+			signal: ctx.signal,
+		});
+		return answer === yes;
+	}
+
 	private _setActiveTools(toolNames: string[]): void {
-		const tools = this._applyToolLoadout(toolNames);
+		const sandboxedNames = sandboxReplacesBashWithPowerShell(this.settingsManager.getSandboxSettings())
+			? [...new Set(toolNames.map((name) => (name === "bash" ? "powershell" : name)))]
+			: toolNames;
+		const tools = this._applyToolLoadout(sandboxedNames);
 		for (const tool of tools) this._pendingToolNames.delete(tool.name);
 		this._rebuildSystemPrompt(tools.map((tool) => tool.name));
 	}
@@ -3831,6 +3859,11 @@ export class AgentSession {
 		const autoResizeImages = this.settingsManager.getImageAutoResize();
 		const shellCommandPrefix = this.settingsManager.getShellCommandPrefix();
 		const shellPath = this.settingsManager.getShellPath();
+		// The policy is read per call, so a settings reload applies to the next command and write.
+		const sandbox: SandboxOptions = {
+			policy: (cwd) => resolveSandboxPolicy(this.settingsManager.getSandboxSettings(), cwd),
+			escalate: (request, ctx) => this._approveUnsandboxed(request, ctx),
+		};
 		const baseToolDefinitions = this._baseToolsOverride
 			? Object.fromEntries(
 					Object.entries(this._baseToolsOverride).map(([name, tool]) => [
@@ -3840,7 +3873,10 @@ export class AgentSession {
 				)
 			: createAllToolDefinitions(this._cwd, {
 					read: { autoResizeImages },
-					bash: { commandPrefix: shellCommandPrefix, shellPath },
+					bash: { commandPrefix: shellCommandPrefix, shellPath, sandbox },
+					powershell: { sandbox },
+					write: { sandbox },
+					edit: { sandbox },
 				});
 
 		this._baseToolDefinitions = new Map(

@@ -713,6 +713,56 @@
       "description": "How tools are approved: \"plan\" is read-only, \"default\" asks before edits and commands, \"auto-edit\" allows edits, \"auto\" lets a classifier decide, \"yolo\" allows everything.",
       "default": "yolo"
     },
+    "sandbox": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "off"
+            },
+            {
+              "type": "string",
+              "const": "read-only"
+            },
+            {
+              "type": "string",
+              "const": "workspace-write"
+            }
+          ],
+          "description": "What commands run by the bash and powershell tools, and the write and edit tools, may change: \"off\" applies no sandbox, \"read-only\" allows no writes, \"workspace-write\" allows writes in the working folder, the temp folder, and writableRoots, except their .git, .diffra, and .agents folders.",
+          "default": "off"
+        },
+        "network": {
+          "type": "boolean",
+          "description": "Let sandboxed commands use the network.",
+          "default": false
+        },
+        "writableRoots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "More absolute folders that workspace-write mode allows writing; ~ is the home folder."
+        },
+        "windows": {
+          "anyOf": [
+            {
+              "type": "string",
+              "const": "unelevated"
+            },
+            {
+              "type": "string",
+              "const": "elevated"
+            }
+          ],
+          "description": "How the sandbox works on Windows: \"unelevated\" needs no setup but only limits writes, \"elevated\" also limits reads and the network and needs `diffra sandbox setup` once, as administrator.",
+          "default": "unelevated"
+        }
+      },
+      "description": "Sandbox for the bash and powershell tools and the write and edit tools. Read from user settings only, so a project cannot loosen it."
+    },
     "agents": {
       "type": "object",
       "properties": {

@@ -225,6 +225,43 @@ const ApprovalModeSchema = Type.Union(
 	},
 );
 
+const SandboxModeSchema = Type.Union(
+	[Type.Literal("off"), Type.Literal("read-only"), Type.Literal("workspace-write")],
+	{
+		description:
+			'What commands run by the bash and powershell tools, and the write and edit tools, may change: "off" applies no sandbox, "read-only" allows no writes, "workspace-write" allows writes in the working folder, the temp folder, and writableRoots, except their .git, .diffra, and .agents folders.',
+		default: SETTINGS_DEFAULTS.sandbox.mode,
+	},
+);
+
+const WindowsSandboxBackendSchema = Type.Union([Type.Literal("unelevated"), Type.Literal("elevated")], {
+	description:
+		'How the sandbox works on Windows: "unelevated" needs no setup but only limits writes, "elevated" also limits reads and the network and needs `diffra sandbox setup` once, as administrator.',
+	default: SETTINGS_DEFAULTS.sandbox.windows,
+});
+
+const SandboxSettingsSchema = Type.Object(
+	{
+		mode: Type.Optional(SandboxModeSchema),
+		network: Type.Optional(
+			Type.Boolean({
+				description: "Let sandboxed commands use the network.",
+				default: SETTINGS_DEFAULTS.sandbox.network,
+			}),
+		),
+		writableRoots: Type.Optional(
+			Type.Array(Type.String(), {
+				description: "More absolute folders that workspace-write mode allows writing; ~ is the home folder.",
+			}),
+		),
+		windows: Type.Optional(WindowsSandboxBackendSchema),
+	},
+	{
+		description:
+			"Sandbox for the bash and powershell tools and the write and edit tools. Read from user settings only, so a project cannot loosen it.",
+	},
+);
+
 const AutoModeHintList = (description: string) => Type.Optional(Type.Array(Type.String(), { description }));
 
 const PermissionsSettingsSchema = Type.Object({
@@ -649,6 +686,7 @@ export const SettingsSchema = Type.Object(
 		),
 		webSearch: Type.Optional(WebSearchSettingsSchema),
 		approvalMode: Type.Optional(ApprovalModeSchema),
+		sandbox: Type.Optional(SandboxSettingsSchema),
 		agents: Type.Optional(AgentsSettingsSchema),
 		hooks: Type.Optional(HooksSettingsSchema),
 		memory: Type.Optional(MemorySettingsSchema),
@@ -752,6 +790,8 @@ export type PackageSource = Static<typeof PackageSourceSchema>;
 export type FullscreenExitOutput = NonNullable<SettingsInput["fullscreenExitOutput"]>;
 export type TuiMode = NonNullable<SettingsInput["tuiMode"]>;
 export type CacheWarmingMode = NonNullable<SettingsInput["cacheWarming"]>;
+export type SandboxMode = Static<typeof SandboxModeSchema>;
+export type WindowsSandboxBackend = Static<typeof WindowsSandboxBackendSchema>;
 export interface Settings extends Omit<SettingsInput, "queueMode" | "retry" | "skills" | "websockets"> {
 	retry?: RetrySettings;
 	skills?: string[];

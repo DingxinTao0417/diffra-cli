@@ -160,6 +160,17 @@ Keep `retry.provider.maxRetries` at `0` unless provider-level retries are requir
 
 See [Shell aliases](shell-aliases.md) for shell setup and [Diffra Packages](packages.md) for package-manager behavior.
 
+## Sandbox
+
+| Setting | Type | Default | Description |
+|---|---|---|---|
+| `sandbox.mode` | `"off"` \| `"read-only"` \| `"workspace-write"` | `"off"` | What commands of the `bash` and `powershell` tools and the `write` and `edit` tools may change. **Read from user settings only.** |
+| `sandbox.network` | boolean | `false` | Lets sandboxed commands use the network. |
+| `sandbox.writableRoots` | `string[]` | `[]` | More absolute folders that `workspace-write` allows writing. |
+| `sandbox.windows` | `"unelevated"` \| `"elevated"` | `"unelevated"` | The Windows backend. `elevated` needs `diffra sandbox setup` once. |
+
+See [Sandbox Commands and Edits](sandbox.md).
+
 ## Resources
 
 Resource paths in user settings resolve from the agent directory. Paths in project settings resolve from the project `.diffra` directory. Absolute paths and `~` are supported.

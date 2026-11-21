@@ -50,3 +50,13 @@ Run repository commands from the repo root (two directories above this skill), u
 5. **CI builds the Nix release**: the tag push also triggers `.github/workflows/nix.yml`, which builds the tagged flake on Linux and macOS and then fast-forwards the `stable` branch to the release commit. `nix run github:DingxinTao0417/diffra-cli/stable` runs the latest release. If the Nix build fails, `stable` stays on the previous release; the tag cannot be fixed, so fix `main` and ship the fix in the next release.
 
 6. **If CI publish or announcement fails**: inspect the failed job. The publish helper is idempotent and skips package versions already present on npm; the announcement job rechecks availability before updating the R2 marker. Rerun the failed job or workflow after fixing CI or transient npm issues. Do not rerun `npm run release:patch` or `npm run release:minor` for the same version.
+
+## Windows sandbox helper
+
+`diffra-sandbox.exe` (`native/windows-sandbox`) has its own version and release, separate from the lockstep npm packages. Release it before a diffra release that needs a new helper:
+
+1. Bump `version` in `native/windows-sandbox/Cargo.toml` and run `cargo build` there so `Cargo.lock` follows.
+2. Commit, then push the tag `sandbox-v<version>`. `.github/workflows/build-sandbox-helper.yml` tests the helper, builds the x64 and arm64 zips, and publishes them with `SHA256SUMS` as a GitHub release.
+3. Copy the version and the two hashes from `SHA256SUMS` into `SANDBOX_HELPER` in `packages/coding-agent/src/utils/tools-manager.ts`, which pins the helper diffra downloads. Ship that change in the next diffra release.
+
+Until a target has a pinned hash, Windows users of the sandbox must set `DIFFRA_SANDBOX_HELPER` to a helper they built.

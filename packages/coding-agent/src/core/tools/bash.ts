@@ -13,6 +13,9 @@ import {
 	untrackDetachedChildPid,
 } from "../../utils/shell.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
+import { type SandboxOptions, withUnsandboxedRetry } from "../sandbox/escalation.ts";
+import { type SandboxLaunch, wrapForSandbox } from "../sandbox/launch.ts";
+import type { SandboxPolicyResolver } from "../sandbox/policy.ts";
 import { OutputAccumulator } from "./output-accumulator.ts";
 import { BASH_UPDATE_THROTTLE_MS, createShellRenderers } from "./renderers/bash.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -106,8 +109,15 @@ class ShellTimeoutError extends Error {
 	}
 }
 
-/** Shared process execution used by the built-in shell tools. */
-export function createLocalShellOperations(shellName: string, resolveShellConfig: () => ShellConfig): BashOperations {
+/**
+ * Shared process execution used by the built-in shell tools. With `resolveSandbox`, commands run under the
+ * sandbox policy of their working folder, or fail when this platform has no sandbox backend.
+ */
+export function createLocalShellOperations(
+	shellName: string,
+	resolveShellConfig: () => ShellConfig,
+	resolveSandbox?: SandboxPolicyResolver,
+): BashOperations {
 	return {
 		exec: async (command, cwd, { onData, signal, timeout, env }) => {
 			const timeoutMs = resolveTimeoutMs(timeout);
@@ -122,10 +132,17 @@ export function createLocalShellOperations(shellName: string, resolveShellConfig
 			}
 
 			const commandFromStdin = shellConfig.commandTransport === "stdin";
-			const child = spawn(shellConfig.shell, commandFromStdin ? shellConfig.args : [...shellConfig.args, command], {
+			const shellLaunch: SandboxLaunch = {
+				command: shellConfig.shell,
+				args: commandFromStdin ? shellConfig.args : [...shellConfig.args, command],
+				env: env ?? getShellEnv(),
+			};
+			const policy = resolveSandbox?.(cwd);
+			const launch = policy ? await wrapForSandbox(policy, shellLaunch) : shellLaunch;
+			const child = spawn(launch.command, launch.args, {
 				cwd,
 				detached: process.platform !== "win32",
-				env: env ?? getShellEnv(),
+				env: launch.env,
 				stdio: [commandFromStdin ? "pipe" : "ignore", "pipe", "pipe"],
 				windowsHide: true,
 			});
@@ -199,8 +216,11 @@ export function createLocalShellOperations(shellName: string, resolveShellConfig
  * This is useful for extensions that intercept user_bash and still want diffra's
  * standard local shell behavior while wrapping or rewriting commands.
  */
-export function createLocalBashOperations(options?: { shellPath?: string }): BashOperations {
-	return createLocalShellOperations("bash", () => getShellConfig(options?.shellPath));
+export function createLocalBashOperations(options?: {
+	shellPath?: string;
+	sandbox?: SandboxPolicyResolver;
+}): BashOperations {
+	return createLocalShellOperations("bash", () => getShellConfig(options?.shellPath), options?.sandbox);
 }
 
 export interface BashSpawnContext {
@@ -250,6 +270,8 @@ export interface BashToolOptions {
 	exposeSessionEnvironment?: boolean;
 	/** Hook to adjust command, cwd, or env before execution */
 	spawnHook?: BashSpawnHook;
+	/** Sandbox of the local shell backend, and who may allow a denied command. Ignored with custom operations. */
+	sandbox?: SandboxOptions;
 }
 
 export type BashRenderState = {
@@ -266,6 +288,8 @@ export interface ShellToolConfig {
 	promptSnippet: string;
 	promptGuidelines?: readonly string[];
 	tempFilePrefix: string;
+	/** The local backend of the tool, under `sandbox` when given. */
+	createLocalOperations: (options: BashToolOptions | undefined, sandbox?: SandboxPolicyResolver) => BashOperations;
 }
 
 export function createShellToolDefinition(
@@ -273,7 +297,10 @@ export function createShellToolDefinition(
 	config: ShellToolConfig,
 	options?: BashToolOptions,
 ): ToolDefinition<typeof bashSchema, BashToolDetails | undefined, BashRenderState> {
-	const ops = options?.operations ?? createLocalBashOperations({ shellPath: options?.shellPath });
+	const sandbox = options?.operations ? undefined : options?.sandbox;
+	const ops = options?.operations ?? config.createLocalOperations(options, sandbox?.policy);
+	const escalate = sandbox?.escalate;
+	const unsandboxedOps = escalate ? config.createLocalOperations(options) : undefined;
 	const commandPrefix = options?.commandPrefix;
 	const exposeSessionEnvironment = options?.exposeSessionEnvironment ?? true;
 	const spawnHook = options?.spawnHook;
@@ -388,8 +415,13 @@ export function createShellToolDefinition(
 
 			try {
 				let exitCode: number | null;
+				// Only a command that runs sandboxed can be denied by the sandbox.
+				const callOps =
+					escalate && unsandboxedOps && sandbox?.policy(spawnContext.cwd)
+						? withUnsandboxedRetry(ops, unsandboxedOps, (command) => escalate({ kind: "command", command }, ctx))
+						: ops;
 				try {
-					const result = await ops.exec(spawnContext.command, spawnContext.cwd, {
+					const result = await callOps.exec(spawnContext.command, spawnContext.cwd, {
 						onData: handleData,
 						signal,
 						timeout,
@@ -456,6 +488,7 @@ const bashToolConfig: ShellToolConfig = {
 	promptSnippet: bashToolSystemPromptContribution.snippet,
 	promptGuidelines: bashToolSystemPromptContribution.guidelines,
 	tempFilePrefix: "diffra-bash",
+	createLocalOperations: (options, sandbox) => createLocalBashOperations({ shellPath: options?.shellPath, sandbox }),
 };
 
 export function createBashToolDefinition(

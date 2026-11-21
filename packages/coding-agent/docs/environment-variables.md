@@ -82,6 +82,7 @@ These variables are read by Diffra itself:
 | `DIFFRA_CODING_AGENT_SESSION_DIR` | Override session storage; overridden by `--session-dir` |
 | `DIFFRA_PACKAGE_DIR` | Override the package directory, useful for Nix/Guix store paths |
 | `DIFFRA_OFFLINE` | Disable automatic network activity, including model catalog refreshes |
+| `DIFFRA_SANDBOX_HELPER` | Path of a `diffra-sandbox.exe` to use instead of the downloaded one (Windows [sandbox](sandbox.md)) |
 | `DIFFRA_MEMORY_BASE_DIR` | Base directory of [auto memory](memory.md) instead of the agent directory |
 | `DIFFRA_ENABLE_LSP`, `DIFFRA_DISABLE_LSP` | Set to `1` to turn [LSP code intelligence](lsp.md) on or off; off wins |
 | `DIFFRA_DISABLE_CRON` | Set to `1` to turn [scheduled tasks](scheduled-tasks.md) off |
