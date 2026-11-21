@@ -189,11 +189,8 @@ async function runCommand(
 	});
 }
 
-async function findBashOnPath(): Promise<string | null> {
-	const result =
-		process.platform === "win32"
-			? await runCommand("where", ["bash.exe"], 5000)
-			: await runCommand("which", ["bash"], 5000);
+async function findOnPath(executable: string): Promise<string | null> {
+	const result = await runCommand(process.platform === "win32" ? "where" : "which", [executable], 5000);
 	if (result.status !== 0 || !result.stdout) return null;
 	const firstMatch = result.stdout.trim().split(/\r?\n/)[0];
 	return firstMatch && (await pathExists(firstMatch)) ? firstMatch : null;
@@ -241,7 +238,17 @@ async function getShellConfig(customShellPath?: string): Promise<Result<ShellCon
 				return ok(getBashShellConfig(candidate));
 			}
 		}
-		const bashOnPath = await findBashOnPath();
+		// Installs outside %ProgramFiles% put only <root>\cmd on PATH by default, and the first bash.exe on PATH
+		// may then be the WSL Store alias.
+		const gitOnPath = await findOnPath("git.exe");
+		if (gitOnPath) {
+			const gitBash = win32.join(win32.dirname(win32.dirname(gitOnPath)), "bin", "bash.exe");
+			if (await pathExists(gitBash)) {
+				return ok(getBashShellConfig(gitBash));
+			}
+			candidates.push(gitBash);
+		}
+		const bashOnPath = await findOnPath("bash.exe");
 		if (bashOnPath) {
 			return ok(getBashShellConfig(bashOnPath));
 		}
@@ -260,7 +267,7 @@ async function getShellConfig(customShellPath?: string): Promise<Result<ShellCon
 	if (await pathExists("/bin/bash")) {
 		return ok(getBashShellConfig("/bin/bash"));
 	}
-	const bashOnPath = await findBashOnPath();
+	const bashOnPath = await findOnPath("bash");
 	if (bashOnPath) {
 		return ok(getBashShellConfig(bashOnPath));
 	}

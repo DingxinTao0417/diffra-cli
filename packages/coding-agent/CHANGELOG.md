@@ -10,6 +10,10 @@
 - Your messages show in a graphite band, instead of blue, with a cyan-to-violet edge and the input box's `❯` prompt. Terminals that do not report their colors now get the dark or light theme's message band instead of none, so your messages no longer read like replies.
 - Tool calls are rows instead of colored panels: a status dot (violet while running, green or red once finished) before the title, the duration after it, and the result hanging under `⎿`. Bash and codemode show `Took` only for results stored without a duration. Tools with `renderShell: "self"` still draw their own shell; the edit tool draws a matching row.
 
+### Fixed
+
+- On Windows, Bash commands no longer hang and fail when Git for Windows is installed outside `%ProgramFiles%` (for example `D:\Program Files\Git`). Diffra now finds Git Bash next to `git.exe` on `PATH` before falling back to the first `bash.exe` on `PATH`, which can be the WSL Store alias when WSL is not set up.
+
 ## [0.1.1] - 2026-11-20
 
 ### Changed

@@ -49,7 +49,9 @@ describe("Windows Store shell aliases", () => {
 
 	it.each(["bash.exe", "pwsh.exe"])("accepts %s found on PATH", (executable) => {
 		const alias = `${aliasesDir}\\${executable}`;
-		spawnSyncMock.mockReturnValue({ status: 0, stdout: `${alias}\r\n` });
+		spawnSyncMock.mockImplementation((_command: string, [searched]: string[]) =>
+			searched === executable ? { status: 0, stdout: `${alias}\r\n` } : { status: 1, stdout: "" },
+		);
 
 		const config = executable === "pwsh.exe" ? getPowerShellConfig() : getShellConfig();
 
