@@ -26,6 +26,7 @@ import type {
 import { resolveFastModel } from "../../core/fast-model.ts";
 import { SETTINGS_DEFAULTS } from "../../core/settings-defaults.ts";
 import { keyText } from "../../modes/interactive/components/keybinding-hints.ts";
+import { findScope, isSubagentScopeEvent, SUBAGENT_SCOPE_CHANNEL, type SubagentScope } from "../agents/call-scopes.ts";
 import { classifyAction } from "./auto-classifier.ts";
 import { createExitPlanModeToolDefinition } from "./exit-plan-mode.ts";
 import { manualPlanExitReminder, PLAN_MODE_REMINDER } from "./plan-reminders.ts";
@@ -56,6 +57,14 @@ export function createApprovalExtension(): ExtensionFactory {
 		let autoNoticeShown = false;
 		// Dialogs run one at a time; parallel tool calls wait their turn.
 		let dialogs: Promise<unknown> = Promise.resolve();
+		// Running subagents, by the id of their `agent` call; their calls follow the subagent's mode.
+		const scopes = new Map<string, SubagentScope>();
+		diffra.events.on(SUBAGENT_SCOPE_CHANNEL, (event) => {
+			if (!isSubagentScopeEvent(event)) return;
+			if (event.kind === "start")
+				scopes.set(event.callId, { background: event.background, approvalMode: event.approvalMode });
+			else scopes.delete(event.callId);
+		});
 
 		const cycleKeyText = () => keyText("app.approvalMode.cycle") || "/approval-mode";
 		const prePlanMode = (ctx: ExtensionContext) => readApprovalModeState(ctx.sessionManager.getBranch())?.prePlanMode;
@@ -186,8 +195,9 @@ export function createApprovalExtension(): ExtensionFactory {
 
 		diffra.on("tool_call", async (event, ctx) => {
 			const call = toPolicyCall(diffra, event);
+			const scope = event.parentToolCallId ? findScope(scopes, event.toolCallId) : undefined;
 			const evaluate = () =>
-				decide(diffra.getApprovalMode(), call, approvals, {
+				decide(scope?.approvalMode ?? diffra.getApprovalMode(), call, approvals, {
 					cwd: ctx.cwd,
 					classifyAllShell: diffra.getSettings().permissions?.autoMode?.classifyAllShell === true,
 				});
@@ -195,6 +205,12 @@ export function createApprovalExtension(): ExtensionFactory {
 			if (decision.kind === "classify") decision = await classify(call, ctx);
 			if (decision.kind === "allow") return undefined;
 			if (decision.kind === "block") return { block: true, reason: decision.reason };
+			if (scope?.background) {
+				return {
+					block: true,
+					reason: `This ${call.toolName} call needs approval, but agents running in the background cannot ask the user, so it was denied. Run the agent in the foreground (run_in_background: false) to approve its calls.`,
+				};
+			}
 			return ask(decision, call, ctx, evaluate);
 		});
 

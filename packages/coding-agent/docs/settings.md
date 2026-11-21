@@ -45,6 +45,7 @@ See [Choose a Model](models.md) for model selection and thinking controls.
 | `fastModel` | string | unset | Model for side requests, as `provider/model-id`, such as `web_fetch` extracting from a page. Unset or unknown uses the session model. |
 | `approvalMode` | `"plan"` \| `"default"` \| `"auto-edit"` \| `"auto"` \| `"yolo"` | `"yolo"` | Approval mode new sessions start in. See [Approve Tool Calls](approval-modes.md). |
 | `permissions.autoMode` | object | unset | Hints, environment facts, `classifyAllShell`, and the timeout of the auto-mode classifier. See [Approve Tool Calls](approval-modes.md#auto-mode). |
+| `agents` | object | see [Subagents](subagents.md#settings) | `defaultBackground` (`true`), `maxSubagentDepth` (`5`), and `maxParallelAgents` (`10`) for the `agent` tool. |
 | `webSearch` | object | unset | Search backend of `web_search`: `enabled`, `model`, `webExtractor`, `timeoutMs`, `maxPerSession`, and `allowedHosts`. See [Fetch and Search the Web](web-tools.md#settings). |
 
 Available built-in tools are `read`, `bash`, `powershell`, `edit`, `write`, `grep`, `find`, and `ls`. Built-in extensions add `web_fetch`, active by default, and `web_search`, active while a search backend is available (see [Fetch and Search the Web](web-tools.md)). `defaultTools` can also name `codemode`, `tool_search`, and `todo_write`, which built-in extensions register inactive, and other extension tools registered inactive.
@@ -165,7 +166,7 @@ Resource paths in user settings resolve from the agent directory. Paths in proje
 
 Resource arrays support glob exclusions with `!pattern`, exact inclusion with `+path`, and exact exclusion with `-path`. Diffra loads resources listed in both user-level and project settings.
 
-The built-in extensions are named `builtin:mcp`, `builtin:llama.cpp`, `builtin:codemode`, `builtin:tool-search`, `builtin:todo`, `builtin:web-fetch`, and `builtin:web-search` in `extensions`. They load by default; `-builtin:mcp` disables one. A `+builtin:<name>` or `-builtin:<name>` entry in project settings overrides the user setting. `diffra config` lists them under Built-in. `--no-extensions` disables them too, and `-e builtin:<name>` loads one explicitly.
+The built-in extensions are named `builtin:mcp`, `builtin:llama.cpp`, `builtin:codemode`, `builtin:tool-search`, `builtin:todo`, `builtin:web-fetch`, `builtin:web-search`, `builtin:approval`, and `builtin:agents` in `extensions`. They load by default; `-builtin:mcp` disables one. A `+builtin:<name>` or `-builtin:<name>` entry in project settings overrides the user setting. `diffra config` lists them under Built-in. `--no-extensions` disables them too, and `-e builtin:<name>` loads one explicitly.
 
 ## Updates, telemetry, and warnings
 

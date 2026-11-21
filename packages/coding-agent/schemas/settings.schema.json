@@ -713,6 +713,26 @@
       "description": "How tools are approved: \"plan\" is read-only, \"default\" asks before edits and commands, \"auto-edit\" allows edits, \"auto\" lets a classifier decide, \"yolo\" allows everything.",
       "default": "yolo"
     },
+    "agents": {
+      "type": "object",
+      "properties": {
+        "defaultBackground": {
+          "type": "boolean",
+          "description": "Run subagents in the background when neither the agent call nor the agent definition says otherwise.",
+          "default": true
+        },
+        "maxSubagentDepth": {
+          "type": "number",
+          "description": "How deep subagents may nest, from 1 (subagents cannot start subagents) to 100.",
+          "default": 5
+        },
+        "maxParallelAgents": {
+          "type": "number",
+          "description": "Background subagents that run at once; further ones wait for a slot.",
+          "default": 10
+        }
+      }
+    },
     "permissions": {
       "type": "object",
       "properties": {

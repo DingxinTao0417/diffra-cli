@@ -262,6 +262,28 @@ const PermissionsSettingsSchema = Type.Object({
 	),
 });
 
+const AgentsSettingsSchema = Type.Object({
+	defaultBackground: Type.Optional(
+		Type.Boolean({
+			description:
+				"Run subagents in the background when neither the agent call nor the agent definition says otherwise.",
+			default: SETTINGS_DEFAULTS.agents.defaultBackground,
+		}),
+	),
+	maxSubagentDepth: Type.Optional(
+		Type.Number({
+			description: "How deep subagents may nest, from 1 (subagents cannot start subagents) to 100.",
+			default: SETTINGS_DEFAULTS.agents.maxSubagentDepth,
+		}),
+	),
+	maxParallelAgents: Type.Optional(
+		Type.Number({
+			description: "Background subagents that run at once; further ones wait for a slot.",
+			default: SETTINGS_DEFAULTS.agents.maxParallelAgents,
+		}),
+	),
+});
+
 const PackageSourceSchema = Type.Union(
 	[
 		Type.String({ description: "Load all resources from the package." }),
@@ -500,6 +522,7 @@ export const SettingsSchema = Type.Object(
 		),
 		webSearch: Type.Optional(WebSearchSettingsSchema),
 		approvalMode: Type.Optional(ApprovalModeSchema),
+		agents: Type.Optional(AgentsSettingsSchema),
 		permissions: Type.Optional(PermissionsSettingsSchema),
 		sessionDir: Type.Optional(
 			Type.String({
@@ -585,6 +608,7 @@ export type CodemodeMode = Static<typeof CodemodeModeSchema>;
 export interface CodemodeSettings extends Static<typeof CodemodeSettingsSchema> {}
 export interface WebSearchSettings extends Static<typeof WebSearchSettingsSchema> {}
 export interface PermissionsSettings extends Static<typeof PermissionsSettingsSchema> {}
+export interface AgentsSettings extends Static<typeof AgentsSettingsSchema> {}
 export type DefaultProjectTrust = NonNullable<SettingsInput["defaultProjectTrust"]>;
 export type QuietStartup = NonNullable<SettingsInput["quietStartup"]>;
 export type TransportSetting = NonNullable<SettingsInput["transport"]>;

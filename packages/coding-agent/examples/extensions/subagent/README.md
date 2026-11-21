@@ -1,5 +1,7 @@
 # Subagent Example
 
+Diffra also has a built-in `agent` tool for subagents (see [Delegate to Subagents](../../../docs/subagents.md)). This example is separate: it runs each subagent as its own `diffra` process through a `subagent` tool, and both can be loaded together.
+
 Delegate tasks to specialized subagents with isolated context windows.
 
 ## Features

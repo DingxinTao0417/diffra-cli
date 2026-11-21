@@ -36,7 +36,9 @@ export type ApprovalDecision =
 	| { kind: "classify" };
 
 /** Tools that only read local state; they never need approval. */
-const LOCAL_READ_TOOLS = new Set(["read", "grep", "find", "ls", "todo_write", "tool_search", "codemode"]);
+const LOCAL_READ_TOOLS = new Set(["read", "grep", "find", "ls", "todo_write", "tool_search", "codemode", "task_stop"]);
+/** Tools that run other tools; each call they make is checked on its own, so only auto mode reviews them. */
+const ORCHESTRATING_TOOLS = new Set(["agent"]);
 /** Read-only tools that reach the web; plan mode allows them, the asking modes ask first. */
 const WEB_READ_TOOLS = new Set(["web_fetch", "web_search"]);
 const EDIT_TOOLS = new Set(["edit", "write"]);
@@ -57,6 +59,7 @@ export function decide(
 	if (mode === "yolo" || call.toolName === EXIT_PLAN_MODE_TOOL_NAME) return { kind: "allow" };
 	const localRead = LOCAL_READ_TOOLS.has(call.toolName) || (call.readOnlyHint && !call.openWorldHint);
 	if (localRead) return { kind: "allow" };
+	if (ORCHESTRATING_TOOLS.has(call.toolName)) return mode === "auto" ? { kind: "classify" } : { kind: "allow" };
 	const webRead = WEB_READ_TOOLS.has(call.toolName) || call.readOnlyHint;
 
 	if (mode === "plan") {

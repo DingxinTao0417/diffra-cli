@@ -158,7 +158,7 @@ Built-in extensions add more tools. They are off by default; the MCP extension t
 | `tool_search` | Search tools that are not declared to the model (`codemode` and `deferred` exposure, such as MCP tools) and declare the matches for the next call |
 | `todo_write` | Keep a user-visible task list for multi-step work (see [Todo list](#todo-list)) |
 
-Two more built-in extension tools are on without configuration: `web_fetch` reads a URL and is active by default, and `web_search` is active while a search backend is available. See [Fetch and Search the Web](web-tools.md).
+More built-in extension tools are on without configuration: `web_fetch` reads a URL and is active by default, and `web_search` is active while a search backend is available (see [Fetch and Search the Web](web-tools.md)); `agent` delegates to [subagents](subagents.md) and `task_stop` cancels background ones; `exit_plan_mode` is declared in [plan mode](approval-modes.md#plan-mode).
 
 ### Enable codemode
 

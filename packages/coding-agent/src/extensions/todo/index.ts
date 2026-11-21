@@ -21,6 +21,7 @@ export function createTodoExtension(): ExtensionFactory {
 		let running = false;
 
 		const updatePanel = (ctx: ExtensionContext) => {
+			if (!ctx.hasUI) return;
 			const todos =
 				running && diffra.getActiveTools().includes(TODO_WRITE_TOOL_NAME)
 					? getStickyTodos(ctx.sessionManager.getBranch())

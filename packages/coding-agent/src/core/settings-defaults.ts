@@ -59,6 +59,11 @@ export const SETTINGS_DEFAULTS = {
 		inlineBudget: 3000,
 	},
 	approvalMode: "yolo",
+	agents: {
+		defaultBackground: true,
+		maxSubagentDepth: 5,
+		maxParallelAgents: 10,
+	},
 	autoModeClassifierTimeoutMs: 10_000,
 	webSearch: {
 		webExtractor: true,

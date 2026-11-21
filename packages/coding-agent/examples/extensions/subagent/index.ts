@@ -1,4 +1,7 @@
 /**
+ * Diffra has a built-in `agent` tool for subagents (`builtin:agents`, see docs/subagents.md). This
+ * example is separate: it runs each subagent as its own diffra process through the `subagent` tool.
+ *
  * Subagent Tool - Delegate tasks to specialized agents
  *
  * Spawns a separate `diffra` process for each subagent invocation,
