@@ -54,6 +54,10 @@ Set `disable-model-invocation: true` in frontmatter when a skill should be avail
 
 <a id="choose-where-it-loads"></a>
 
+## Built-in skills
+
+Diffra ships the `review` and `batch` skills, with `/review` and `/batch` as shortcuts. A skill of yours with the same name replaces the built-in one. See [Review, Batch, and Learn](builtin-skills.md), which also covers `/learn` for turning a document into a skill.
+
 ## Add it to Diffra
 
 Place the skill in your user or project skills directory. Directories containing `SKILL.md` are discovered recursively.

@@ -175,7 +175,7 @@ Resource paths in user settings resolve from the agent directory. Paths in proje
 
 Resource arrays support glob exclusions with `!pattern`, exact inclusion with `+path`, and exact exclusion with `-path`. Diffra loads resources listed in both user-level and project settings.
 
-The built-in extensions are named `builtin:mcp`, `builtin:llama.cpp`, `builtin:codemode`, `builtin:tool-search`, `builtin:todo`, `builtin:web-fetch`, `builtin:web-search`, `builtin:hooks`, `builtin:approval`, `builtin:agents`, `builtin:memory`, `builtin:goals`, `builtin:cron`, `builtin:worktree`, and `builtin:lsp` in `extensions`. They load by default; `-builtin:mcp` disables one. A `+builtin:<name>` or `-builtin:<name>` entry in project settings overrides the user setting. `diffra config` lists them under Built-in. `--no-extensions` disables them too, and `-e builtin:<name>` loads one explicitly.
+The built-in extensions are named `builtin:mcp`, `builtin:llama.cpp`, `builtin:codemode`, `builtin:tool-search`, `builtin:todo`, `builtin:web-fetch`, `builtin:web-search`, `builtin:hooks`, `builtin:approval`, `builtin:agents`, `builtin:memory`, `builtin:goals`, `builtin:cron`, `builtin:worktree`, `builtin:lsp`, and `builtin:skills` in `extensions`. They load by default; `-builtin:mcp` disables one. A `+builtin:<name>` or `-builtin:<name>` entry in project settings overrides the user setting. `diffra config` lists them under Built-in. `--no-extensions` disables them too, and `-e builtin:<name>` loads one explicitly.
 
 ## Updates, telemetry, and warnings
 

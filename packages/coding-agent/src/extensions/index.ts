@@ -9,6 +9,7 @@ import llamaExtension from "./llama/index.ts";
 import lspExtension from "./lsp/index.ts";
 import mcpExtension from "./mcp/index.ts";
 import memoryExtension from "./memory/index.ts";
+import skillsExtension from "./skills/index.ts";
 import todoExtension from "./todo/index.ts";
 import toolSearchExtension from "./tool-search/index.ts";
 import webFetchExtension from "./web-fetch/index.ts";
@@ -36,4 +37,5 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "cron", factory: cronExtension, replaceable: true, builtin: true },
 	{ name: "worktree", factory: worktreeExtension, replaceable: true, builtin: true },
 	{ name: "lsp", factory: lspExtension, replaceable: true, builtin: true },
+	{ name: "skills", factory: skillsExtension, replaceable: true, builtin: true },
 ];
