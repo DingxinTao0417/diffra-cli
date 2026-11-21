@@ -215,6 +215,10 @@
       "$ref": "#/$defs/KeybindingValue",
       "description": "Cycle thinking level"
     },
+    "app.approvalMode.cycle": {
+      "$ref": "#/$defs/KeybindingValue",
+      "description": "Cycle approval mode"
+    },
     "app.thinking.save": {
       "$ref": "#/$defs/KeybindingValue",
       "description": "Save thinking level"

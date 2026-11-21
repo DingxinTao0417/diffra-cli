@@ -47,6 +47,8 @@ Review a session before exporting or sharing it. Sessions can contain prompts, t
 |---|---|
 | `/trust` | Save a project trust decision for future Diffra processes |
 | `/mcp` | Manage MCP servers: sign in, reconnect, enable or disable, and change exposure |
+| `/approval-mode [mode] [--user\|--project]` | Show or change the [approval mode](approval-modes.md); `--user` or `--project` also saves it as the default |
+| `/plan [request]` | Enter plan mode, optionally sending a request; `/plan exit` returns to the previous mode |
 | `/reload` | Reload keybindings, extensions, skills, templates, themes, and context files |
 | `/hotkeys` | Show active keyboard shortcuts |
 | `/changelog` | Show changelog entries |

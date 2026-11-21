@@ -36,6 +36,10 @@
               "path": "sessions.md"
             },
             {
+              "title": "Approve Tool Calls",
+              "path": "approval-modes.md"
+            },
+            {
               "title": "Fetch and Search the Web",
               "path": "web-tools.md"
             },

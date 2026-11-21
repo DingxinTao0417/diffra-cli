@@ -58,6 +58,7 @@ import type {
 } from "@diffra-ai/tui";
 import type { Static, TSchema } from "typebox";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
+import type { ApprovalMode } from "../approval-mode.ts";
 import type { BashResult } from "../bash-executor.ts";
 import type { CacheWarmingDecisionEvent, CacheWarmingDecisionEventResult } from "../cache-warmer.ts";
 import type { CompactionPreparation, CompactionResult } from "../compaction/index.ts";
@@ -106,6 +107,7 @@ import type { ModelRoute, ModelRouteRequest, VirtualModelDefinition } from "../v
 export type { ExecOptions, ExecResult } from "../exec.ts";
 export type { BuildSystemPromptOptions, NormalizedBuildSystemPromptOptions } from "../system-prompt.ts";
 export type { AgentToolResult, AgentToolUpdateCallback, ToolExecutionMode };
+export type { ApprovalMode } from "../approval-mode.ts";
 export type { AppKeybinding, KeybindingsManager } from "../keybindings.ts";
 
 // ============================================================================
@@ -1159,6 +1161,13 @@ export interface ModelSelectEvent {
 	source: ModelSelectSource;
 }
 
+/** Fired when the session's approval mode changes. */
+export interface ApprovalModeChangeEvent {
+	type: "approval_mode_change";
+	mode: ApprovalMode;
+	previousMode: ApprovalMode;
+}
+
 /** Fired when a new thinking level is selected */
 export interface ThinkingLevelSelectEvent {
 	type: "thinking_level_select";
@@ -1452,6 +1461,7 @@ export type ExtensionEvent =
 	| ToolExecutionEndEvent
 	| ModelSelectEvent
 	| ThinkingLevelSelectEvent
+	| ApprovalModeChangeEvent
 	| UserBashEvent
 	| InputEvent
 	| ToolCallEvent
@@ -1704,6 +1714,7 @@ export interface ExtensionAPI {
 	on(event: "tool_execution_end", handler: ExtensionHandler<ToolExecutionEndEvent>): () => void;
 	on(event: "model_select", handler: ExtensionHandler<ModelSelectEvent>): () => void;
 	on(event: "thinking_level_select", handler: ExtensionHandler<ThinkingLevelSelectEvent>): () => void;
+	on(event: "approval_mode_change", handler: ExtensionHandler<ApprovalModeChangeEvent>): () => void;
 	on(event: "tool_call", handler: ExtensionHandler<ToolCallEvent, ToolCallEventResult>): () => void;
 	on(event: "tool_result", handler: ExtensionHandler<ToolResultEvent, ToolResultEventResult>): () => void;
 	on(event: "user_bash", handler: ExtensionHandler<UserBashEvent, UserBashEventResult>): () => void;
@@ -1847,6 +1858,15 @@ export interface ExtensionAPI {
 	 * for new sessions.
 	 */
 	setThinkingLevel(level: ThinkingLevel): void;
+
+	/** Get the session's approval mode. */
+	getApprovalMode(): ApprovalMode;
+
+	/**
+	 * Change the session's approval mode. `persist` also saves it as the default for new sessions, for
+	 * the user or for the current project.
+	 */
+	setApprovalMode(mode: ApprovalMode, options?: { persist?: "user" | "project" }): void;
 
 	// =========================================================================
 	// Provider Registration
@@ -2196,6 +2216,10 @@ export type SetThinkingLevelHandler = (level: ThinkingLevel) => void;
 
 export type SetLabelHandler = (entryId: string, label: string | undefined) => void;
 
+export type GetApprovalModeHandler = () => ApprovalMode;
+
+export type SetApprovalModeHandler = (mode: ApprovalMode, options?: { persist?: "user" | "project" }) => void;
+
 /**
  * Shared state created by loader, used during registration and runtime.
  * Contains flag values (defaults set during registration, CLI values set after).
@@ -2256,6 +2280,8 @@ export interface ExtensionActions {
 	setModel: SetModelHandler;
 	getThinkingLevel: GetThinkingLevelHandler;
 	setThinkingLevel: SetThinkingLevelHandler;
+	getApprovalMode: GetApprovalModeHandler;
+	setApprovalMode: SetApprovalModeHandler;
 }
 
 /**

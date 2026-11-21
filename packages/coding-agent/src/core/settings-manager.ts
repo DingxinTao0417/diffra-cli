@@ -8,6 +8,7 @@ import lockfile from "proper-lockfile";
 import { CONFIG_DIR_NAME, getAgentDir } from "../config.ts";
 import { normalizePath, resolvePath } from "../utils/paths.ts";
 import { stripBom } from "../utils/text.ts";
+import { type ApprovalMode, isApprovalMode } from "./approval-mode.ts";
 import { DEFAULT_HTTP_IDLE_TIMEOUT_MS, parseHttpIdleTimeoutMs } from "./http-dispatcher.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 import type {
@@ -39,6 +40,7 @@ export type {
 	MarkdownSettings,
 	MermaidRenderingMode,
 	PackageSource,
+	PermissionsSettings,
 	ProviderRetrySettings,
 	QuietStartup,
 	RetrySettings,
@@ -999,6 +1001,25 @@ export class SettingsManager {
 	getShellPath(): string | undefined {
 		const shellPath = this.settings.shellPath;
 		return shellPath ? normalizePath(shellPath) : shellPath;
+	}
+
+	/** The approval mode new sessions start in. */
+	getApprovalMode(): ApprovalMode {
+		const mode = this.settings.approvalMode;
+		return isApprovalMode(mode) ? mode : SETTINGS_DEFAULTS.approvalMode;
+	}
+
+	/** Save the approval mode new sessions start in, for the user or for this project. */
+	setApprovalMode(mode: ApprovalMode, scope: "global" | "project"): void {
+		if (scope === "project") {
+			this.updateProjectSettings("approvalMode", (settings) => {
+				settings.approvalMode = mode;
+			});
+			return;
+		}
+		this.globalSettings.approvalMode = mode;
+		this.markModified("approvalMode");
+		this.save();
 	}
 
 	setShellPath(path: string | undefined): void {

@@ -154,6 +154,7 @@ On native Windows, `app.suspend` has no default because Windows terminals do not
 | `app.model.cycleBackward` | `shift+ctrl+p` (`alt+p` on Windows and WSL) | Cycle to previous model |
 | `app.models.save` | `ctrl+s` | Save the selected default model or scoped model configuration to settings |
 | `app.thinking.cycle` | `shift+tab` | Cycle thinking level |
+| `app.approvalMode.cycle` | `alt+m` | Cycle approval mode: plan, default, auto-edit, auto, yolo (see [Approve Tool Calls](approval-modes.md)) |
 | `app.thinking.save` | `ctrl+s` | Save current thinking level to settings |
 | `app.thinking.toggle` | `ctrl+t` | Collapse or expand thinking blocks |
 

@@ -445,6 +445,8 @@ export class ExtensionRunner {
 		this.runtime.setModel = actions.setModel;
 		this.runtime.getThinkingLevel = actions.getThinkingLevel;
 		this.runtime.setThinkingLevel = actions.setThinkingLevel;
+		this.runtime.getApprovalMode = actions.getApprovalMode;
+		this.runtime.setApprovalMode = actions.setApprovalMode;
 		this.runtime.createContext = () => this.createContext();
 
 		// Context actions (required)

@@ -179,6 +179,8 @@ export function createExtensionRuntime(): ExtensionRuntime {
 		setModel: () => Promise.reject(new Error("Extension runtime not initialized")),
 		getThinkingLevel: notInitialized,
 		setThinkingLevel: notInitialized,
+		getApprovalMode: notInitialized,
+		setApprovalMode: notInitialized,
 		flagValues: new Map(),
 		pendingProviderRegistrations: [],
 		pendingNativeProviderRegistrations: [],
@@ -454,6 +456,16 @@ function createExtensionAPI(
 		setThinkingLevel(level) {
 			assertActive();
 			runtime.setThinkingLevel(level);
+		},
+
+		getApprovalMode() {
+			assertActive();
+			return runtime.getApprovalMode();
+		},
+
+		setApprovalMode(mode, options) {
+			assertActive();
+			runtime.setApprovalMode(mode, options);
 		},
 
 		registerProvider(providerOrName: Provider | string, config?: ProviderConfig) {

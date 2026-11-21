@@ -96,6 +96,8 @@ describe("ExtensionRunner", () => {
 		setModel: async () => false,
 		getThinkingLevel: () => "off",
 		setThinkingLevel: () => {},
+		getApprovalMode: () => "yolo",
+		setApprovalMode: () => {},
 	};
 
 	const extensionContextActions: ExtensionContextActions = {

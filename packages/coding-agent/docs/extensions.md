@@ -966,6 +966,17 @@ diffra.on("thinking_level_select", async (event, ctx) => {
 
 Use this to update extension UI when `diffra.setThinkingLevel()`, model changes, or built-in thinking-level controls change the active thinking level.
 
+#### approval_mode_change
+
+Fired when the session's [approval mode](approval-modes.md) changes, from `/approval-mode`, `/plan`, the cycle keybinding, `exit_plan_mode`, or `diffra.setApprovalMode()`. This is notification-only.
+
+```typescript
+diffra.on("approval_mode_change", async (event, ctx) => {
+  // event.mode - "plan" | "default" | "auto-edit" | "auto" | "yolo"
+  // event.previousMode - the mode before the change
+});
+```
+
 <a id="tool-call-events"></a>
 
 ### Tool Events
@@ -1960,6 +1971,15 @@ Get the current thinking level. Level is clamped to model capabilities (non-reas
 ```typescript
 const current = diffra.getThinkingLevel();  // "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max"
 diffra.setThinkingLevel("high");
+```
+
+### diffra.getApprovalMode() / diffra.setApprovalMode(mode, options?)
+
+Get or change the session's [approval mode](approval-modes.md). Changes are recorded on the session branch, so resume, `/tree`, and fork keep them, and emit `approval_mode_change`. `options.persist` (`"user"` or `"project"`) also saves the mode as the `approvalMode` default for new sessions. The built-in approval extension enforces the mode; the mode itself does not block tool calls.
+
+```typescript
+if (diffra.getApprovalMode() === "plan") return;
+diffra.setApprovalMode("auto-edit");
 ```
 
 ### diffra.events

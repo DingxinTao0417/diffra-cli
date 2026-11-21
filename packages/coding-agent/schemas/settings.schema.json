@@ -687,6 +687,102 @@
         }
       }
     },
+    "approvalMode": {
+      "anyOf": [
+        {
+          "type": "string",
+          "const": "plan"
+        },
+        {
+          "type": "string",
+          "const": "default"
+        },
+        {
+          "type": "string",
+          "const": "auto-edit"
+        },
+        {
+          "type": "string",
+          "const": "auto"
+        },
+        {
+          "type": "string",
+          "const": "yolo"
+        }
+      ],
+      "description": "How tools are approved: \"plan\" is read-only, \"default\" asks before edits and commands, \"auto-edit\" allows edits, \"auto\" lets a classifier decide, \"yolo\" allows everything.",
+      "default": "yolo"
+    },
+    "permissions": {
+      "type": "object",
+      "properties": {
+        "autoMode": {
+          "type": "object",
+          "properties": {
+            "hints": {
+              "type": "object",
+              "properties": {
+                "allow": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Actions the auto-mode classifier should allow, in natural language."
+                },
+                "softDeny": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Destructive actions the classifier blocks unless the latest user request asked for exactly that action."
+                },
+                "hardDeny": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Actions the classifier blocks regardless of hints or user intent."
+                },
+                "deny": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Older name for softDeny."
+                }
+              }
+            },
+            "environment": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Facts about this environment the classifier should know."
+            },
+            "classifyAllShell": {
+              "type": "boolean",
+              "description": "Send read-only shell commands to the classifier too.",
+              "default": false
+            },
+            "classifier": {
+              "type": "object",
+              "properties": {
+                "timeouts": {
+                  "type": "object",
+                  "properties": {
+                    "stage1Ms": {
+                      "type": "number",
+                      "description": "Time limit of a classifier request in milliseconds.",
+                      "default": 10000
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "sessionDir": {
       "type": "string",
       "description": "Custom session storage directory, in the same format as the --session-dir CLI flag."

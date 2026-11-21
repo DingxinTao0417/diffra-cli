@@ -108,7 +108,7 @@ describe("plan-mode example extension", () => {
 			activeTools: ["read", "bash", "edit", "write", "echo_tool"],
 		});
 
-		await runCommand("plan");
+		await runCommand("plan-mode");
 
 		expect(activeTools()).toEqual(["read", "bash", "echo_tool", "grep", "find", "ls", "questionnaire"]);
 		expect(setActiveTools).toHaveBeenLastCalledWith([
@@ -121,7 +121,7 @@ describe("plan-mode example extension", () => {
 			"questionnaire",
 		]);
 
-		await runCommand("plan");
+		await runCommand("plan-mode");
 
 		expect(activeTools()).toEqual(["read", "bash", "edit", "write", "echo_tool"]);
 		expect(setActiveTools).toHaveBeenLastCalledWith(["read", "bash", "edit", "write", "echo_tool"]);
@@ -130,7 +130,7 @@ describe("plan-mode example extension", () => {
 	it("does not prompt when the assistant response contains no plan", async () => {
 		const { ctx, runCommand, sendMessage, triggerAgentEnd } = setup();
 
-		await runCommand("plan");
+		await runCommand("plan-mode");
 		await triggerAgentEnd("This file defines the command-line argument parser.");
 
 		expect(ctx.ui.select).not.toHaveBeenCalled();
@@ -143,7 +143,7 @@ describe("plan-mode example extension", () => {
 			editorText: "Add a regression test.",
 		});
 
-		await runCommand("plan");
+		await runCommand("plan-mode");
 		await triggerAgentEnd("Plan:\n1. Inspect the current implementation\n2. Add a regression test");
 
 		expect(sendUserMessage).toHaveBeenCalledWith("Add a regression test.", { deliverAs: "followUp" });
@@ -155,7 +155,7 @@ describe("plan-mode example extension", () => {
 			selectChoice: "Execute the plan (track progress)",
 		});
 
-		await runCommand("plan");
+		await runCommand("plan-mode");
 		await triggerAgentEnd("Plan:\n1. Inspect the current implementation\n2. Add a regression test");
 
 		expect(activeTools()).toEqual(["read", "bash", "edit", "write", "echo_tool"]);

@@ -34,6 +34,10 @@ const APP_KEYBINDINGS = {
 		defaultKeys: "shift+tab",
 		description: "Cycle thinking level",
 	},
+	"app.approvalMode.cycle": {
+		defaultKeys: "alt+m",
+		description: "Cycle approval mode",
+	},
 	"app.thinking.save": {
 		defaultKeys: "ctrl+s",
 		description: "Save thinking level",

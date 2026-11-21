@@ -5,7 +5,10 @@
  * When enabled, built-in write tools are disabled.
  *
  * Features:
- * - /plan command or Ctrl+Alt+P to toggle
+ * - /plan-mode command or Ctrl+Alt+P to toggle
+ *
+ * Diffra has built-in plan mode (`/plan`, `/approval-mode plan`, `exit_plan_mode`). This example
+ * shows how an extension can build its own; its command is `/plan-mode` so both can be loaded.
  * - Bash restricted to allowlisted read-only commands
  * - Extracts numbered plan steps from "Plan:" sections
  * - [DONE:n] markers to complete steps during execution
@@ -142,7 +145,7 @@ export default function planModeExtension(diffra: ExtensionAPI): void {
 		persistState();
 	}
 
-	diffra.registerCommand("plan", {
+	diffra.registerCommand("plan-mode", {
 		description: "Toggle plan mode (read-only exploration)",
 		handler: async (_args, ctx) => togglePlanMode(ctx),
 	});
@@ -151,7 +154,7 @@ export default function planModeExtension(diffra: ExtensionAPI): void {
 		description: "Show current plan todo list",
 		handler: async (_args, ctx) => {
 			if (todoItems.length === 0) {
-				ctx.ui.notify("No todos. Create a plan first with /plan", "info");
+				ctx.ui.notify("No todos. Create a plan first with /plan-mode", "info");
 				return;
 			}
 			const list = todoItems.map((item, i) => `${i + 1}. ${item.completed ? "✓" : "○"} ${item.text}`).join("\n");
@@ -172,7 +175,7 @@ export default function planModeExtension(diffra: ExtensionAPI): void {
 		if (!isSafeCommand(command)) {
 			return {
 				block: true,
-				reason: `Plan mode: command blocked (not allowlisted). Use /plan to disable plan mode first.\nCommand: ${command}`,
+				reason: `Plan mode: command blocked (not allowlisted). Use /plan-mode to disable plan mode first.\nCommand: ${command}`,
 			};
 		}
 	});

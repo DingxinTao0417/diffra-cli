@@ -210,6 +210,58 @@ const WebSearchSettingsSchema = Type.Object({
 	),
 });
 
+const ApprovalModeSchema = Type.Union(
+	[
+		Type.Literal("plan"),
+		Type.Literal("default"),
+		Type.Literal("auto-edit"),
+		Type.Literal("auto"),
+		Type.Literal("yolo"),
+	],
+	{
+		description:
+			'How tools are approved: "plan" is read-only, "default" asks before edits and commands, "auto-edit" allows edits, "auto" lets a classifier decide, "yolo" allows everything.',
+		default: SETTINGS_DEFAULTS.approvalMode,
+	},
+);
+
+const AutoModeHintList = (description: string) => Type.Optional(Type.Array(Type.String(), { description }));
+
+const PermissionsSettingsSchema = Type.Object({
+	autoMode: Type.Optional(
+		Type.Object({
+			hints: Type.Optional(
+				Type.Object({
+					allow: AutoModeHintList("Actions the auto-mode classifier should allow, in natural language."),
+					softDeny: AutoModeHintList(
+						"Destructive actions the classifier blocks unless the latest user request asked for exactly that action.",
+					),
+					hardDeny: AutoModeHintList("Actions the classifier blocks regardless of hints or user intent."),
+					deny: AutoModeHintList("Older name for softDeny."),
+				}),
+			),
+			environment: AutoModeHintList("Facts about this environment the classifier should know."),
+			classifyAllShell: Type.Optional(
+				Type.Boolean({ description: "Send read-only shell commands to the classifier too.", default: false }),
+			),
+			classifier: Type.Optional(
+				Type.Object({
+					timeouts: Type.Optional(
+						Type.Object({
+							stage1Ms: Type.Optional(
+								Type.Number({
+									description: "Time limit of a classifier request in milliseconds.",
+									default: SETTINGS_DEFAULTS.autoModeClassifierTimeoutMs,
+								}),
+							),
+						}),
+					),
+				}),
+			),
+		}),
+	),
+});
+
 const PackageSourceSchema = Type.Union(
 	[
 		Type.String({ description: "Load all resources from the package." }),
@@ -447,6 +499,8 @@ export const SettingsSchema = Type.Object(
 			}),
 		),
 		webSearch: Type.Optional(WebSearchSettingsSchema),
+		approvalMode: Type.Optional(ApprovalModeSchema),
+		permissions: Type.Optional(PermissionsSettingsSchema),
 		sessionDir: Type.Optional(
 			Type.String({
 				description: "Custom session storage directory, in the same format as the --session-dir CLI flag.",
@@ -530,6 +584,7 @@ export interface WarningSettings extends Static<typeof WarningSettingsSchema> {}
 export type CodemodeMode = Static<typeof CodemodeModeSchema>;
 export interface CodemodeSettings extends Static<typeof CodemodeSettingsSchema> {}
 export interface WebSearchSettings extends Static<typeof WebSearchSettingsSchema> {}
+export interface PermissionsSettings extends Static<typeof PermissionsSettingsSchema> {}
 export type DefaultProjectTrust = NonNullable<SettingsInput["defaultProjectTrust"]>;
 export type QuietStartup = NonNullable<SettingsInput["quietStartup"]>;
 export type TransportSetting = NonNullable<SettingsInput["transport"]>;

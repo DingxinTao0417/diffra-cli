@@ -58,6 +58,8 @@ export const SETTINGS_DEFAULTS = {
 		mode: "on",
 		inlineBudget: 3000,
 	},
+	approvalMode: "yolo",
+	autoModeClassifierTimeoutMs: 10_000,
 	webSearch: {
 		webExtractor: true,
 		timeoutMs: 120_000,

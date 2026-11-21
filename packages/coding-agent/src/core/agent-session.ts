@@ -62,6 +62,13 @@ import { stripFrontmatter } from "../utils/frontmatter.ts";
 import { processImage } from "../utils/image-process.ts";
 import { sleep } from "../utils/sleep.ts";
 import { normalizeToolResultImages } from "../utils/tool-result-images.ts";
+import {
+	APPROVAL_MODE_ENTRY,
+	type ApprovalMode,
+	type ApprovalModeState,
+	nextApprovalMode,
+	readApprovalModeState,
+} from "./approval-mode.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.ts";
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
@@ -2812,6 +2819,45 @@ export class AgentSession {
 	 * Cycle to next thinking level.
 	 * @returns New level, or undefined if model doesn't support thinking
 	 */
+	/** The approval mode of the current branch, or the configured default when the branch never changed it. */
+	get approvalMode(): ApprovalMode {
+		return this._approvalModeState().mode;
+	}
+
+	/** The mode that plan mode returns to when it ends, while the session is in plan mode. */
+	get prePlanApprovalMode(): ApprovalMode | undefined {
+		return this._approvalModeState().prePlanMode;
+	}
+
+	private _approvalModeState(): ApprovalModeState {
+		return readApprovalModeState(this.sessionManager.getBranch()) ?? { mode: this.settingsManager.getApprovalMode() };
+	}
+
+	/**
+	 * Change the session's approval mode; the change is recorded on the branch. `persist` also saves the
+	 * mode as the default for new sessions, for the user or for this project.
+	 */
+	setApprovalMode(mode: ApprovalMode, options: { persist?: "user" | "project" } = {}): void {
+		if (options.persist)
+			this.settingsManager.setApprovalMode(mode, options.persist === "user" ? "global" : "project");
+		const current = this._approvalModeState();
+		if (mode === current.mode) return;
+		// Entering plan mode remembers the mode to restore; staying in it keeps that mode.
+		const prePlanMode = mode === "plan" ? (current.mode === "plan" ? current.prePlanMode : current.mode) : undefined;
+		const state: ApprovalModeState = prePlanMode ? { mode, prePlanMode } : { mode };
+		const entryId = this.sessionManager.appendCustomEntry(APPROVAL_MODE_ENTRY, state);
+		const entry = this.sessionManager.getEntry(entryId);
+		if (entry) this._emit({ type: "entry_appended", entry });
+		void this._extensionRunner.emit({ type: "approval_mode_change", mode, previousMode: current.mode });
+	}
+
+	/** Switch to the next approval mode: plan, default, auto-edit, auto, yolo, then plan again. */
+	cycleApprovalMode(): ApprovalMode {
+		const mode = nextApprovalMode(this.approvalMode);
+		this.setApprovalMode(mode);
+		return mode;
+	}
+
 	cycleThinkingLevel(options: ModelMutationOptions = {}): ThinkingLevel | undefined {
 		if (!this.supportsThinking()) return undefined;
 
@@ -3603,6 +3649,8 @@ export class AgentSession {
 				},
 				getThinkingLevel: () => this.thinkingLevel,
 				setThinkingLevel: (level) => this.setThinkingLevel(level),
+				getApprovalMode: () => this.approvalMode,
+				setApprovalMode: (mode, options) => this.setApprovalMode(mode, options),
 			},
 			{
 				getModel: () => this.model,
