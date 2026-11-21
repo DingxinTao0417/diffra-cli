@@ -386,6 +386,21 @@ const ExperimentalSettingsSchema = Type.Object({
 	),
 });
 
+const WorktreeSettingsSchema = Type.Object({
+	symlinkDirectories: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"Directories, relative to the repository root, to link into new worktrees instead of copying, such as node_modules. Absolute paths and entries with .. are ignored.",
+		}),
+	),
+});
+
+const UiSettingsSchema = Type.Object({
+	hideBuiltinWorktreeIndicator: Type.Optional(
+		Type.Boolean({ description: "Hide the active worktree in the footer.", default: false }),
+	),
+});
+
 const PackageSourceSchema = Type.Union(
 	[
 		Type.String({ description: "Load all resources from the package." }),
@@ -629,6 +644,8 @@ export const SettingsSchema = Type.Object(
 		memory: Type.Optional(MemorySettingsSchema),
 		goals: Type.Optional(GoalsSettingsSchema),
 		experimental: Type.Optional(ExperimentalSettingsSchema),
+		worktree: Type.Optional(WorktreeSettingsSchema),
+		ui: Type.Optional(UiSettingsSchema),
 		disableAllHooks: Type.Optional(Type.Boolean({ description: "Run no hooks.", default: false })),
 		permissions: Type.Optional(PermissionsSettingsSchema),
 		sessionDir: Type.Optional(

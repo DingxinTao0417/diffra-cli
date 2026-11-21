@@ -48,6 +48,10 @@
               "path": "scheduled-tasks.md"
             },
             {
+              "title": "Work in a Git Worktree",
+              "path": "worktrees.md"
+            },
+            {
               "title": "Run Hooks on Events",
               "path": "hooks.md"
             },

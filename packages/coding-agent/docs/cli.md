@@ -158,7 +158,7 @@ Built-in extensions add more tools. They are off by default; the MCP extension t
 | `tool_search` | Search tools that are not declared to the model (`codemode` and `deferred` exposure, such as MCP tools) and declare the matches for the next call |
 | `todo_write` | Keep a user-visible task list for multi-step work (see [Todo list](#todo-list)) |
 
-More built-in extension tools are on without configuration: `web_fetch` reads a URL and is active by default, and `web_search` is active while a search backend is available (see [Fetch and Search the Web](web-tools.md)); `agent` delegates to [subagents](subagents.md) and `task_stop` cancels background ones; `exit_plan_mode` is declared in [plan mode](approval-modes.md#plan-mode).
+More built-in extension tools are on without configuration: `web_fetch` reads a URL and is active by default, and `web_search` is active while a search backend is available (see [Fetch and Search the Web](web-tools.md)); `agent` delegates to [subagents](subagents.md) and `task_stop` cancels background ones; `enter_worktree` and `exit_worktree` work in a [git worktree](worktrees.md); `cron_create`, `cron_list`, `cron_delete`, and `loop_wakeup` [schedule prompts](scheduled-tasks.md); `exit_plan_mode` is declared in [plan mode](approval-modes.md#plan-mode).
 
 ### Enable codemode
 
@@ -253,6 +253,8 @@ See [Configuration](configuration.md) for saved configuration, [Security](securi
   Ignores trust-gated project-local configuration and resources for this process.
 - `--offline`<br>
   Disables automatic network activity, including model catalog refreshes. Equivalent to `DIFFRA_OFFLINE=1`.
+- `--worktree [name|#N|PR-url]`<br>
+  Runs the session in a git worktree under `.diffra/worktrees`: a new one, the existing one with that name, or one checked out from a pull request. See [Work in a Git Worktree](worktrees.md).
 - `-h`, `--help`<br>
   Shows help, including flags registered by loaded extensions, then exits.
 - `-v`, `--version`<br>

@@ -9,6 +9,7 @@ import {
 	type TranscriptContext,
 } from "@diffra-ai/ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { emitSessionShutdownEvent } from "../../src/core/extensions/runner.ts";
 import type { Settings } from "../../src/core/settings-manager.ts";
 import { createMemoryExtension } from "../../src/extensions/memory/index.ts";
 import { memoryRoots } from "../../src/extensions/memory/store.ts";
@@ -125,6 +126,27 @@ describe("auto memory", () => {
 		await harness.session.prompt("/forget the pnpm preference");
 		expect(existsSync(path)).toBe(false);
 		expect(notices.at(-1)).toContain("Forgot 1 memory:");
+	});
+
+	it("stops background work when the session ends instead of using a stale context", async () => {
+		const { harness, main, extractor } = await setup();
+		main.push(fauxAssistantMessage("ok"));
+		extractor.push(fauxAssistantMessage("should not run"));
+		const rejections: unknown[] = [];
+		const onRejection = (reason: unknown) => rejections.push(reason);
+		process.on("unhandledRejection", onRejection);
+		try {
+			await harness.session.prompt("remember that I like tabs");
+			// As the CLI does when a print-mode run ends: shutdown event, then dispose.
+			await emitSessionShutdownEvent(harness.session.extensionRunner, { type: "session_shutdown", reason: "quit" });
+			harnesses.splice(harnesses.indexOf(harness), 1);
+			harness.cleanup();
+			await new Promise((resolve) => setTimeout(resolve, 50));
+		} finally {
+			process.off("unhandledRejection", onRejection);
+		}
+		expect(rejections).toEqual([]);
+		expect(extractor).toHaveLength(1);
 	});
 
 	it("does not extract when auto memory is off", async () => {

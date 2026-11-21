@@ -56,6 +56,9 @@ export function createMemoryExtension(): ExtensionFactory {
 		let wroteMemoryThisRun = false;
 		let background: Promise<void> = Promise.resolve();
 		let recallAbort: AbortController | undefined;
+		// Background agents of a session stop with it: its context cannot be used afterwards.
+		let stopped = true;
+		let backgroundAbort = new AbortController();
 		const surfaced = new Set<string>();
 
 		const settings = () => diffra.getSettings().memory;
@@ -69,6 +72,8 @@ export function createMemoryExtension(): ExtensionFactory {
 		];
 
 		diffra.on("session_start", (_event, ctx) => {
+			stopped = false;
+			backgroundAbort = new AbortController();
 			roots = memoryRoots(ctx.cwd);
 			ensureRoots(roots);
 			surfaced.clear();
@@ -77,6 +82,12 @@ export function createMemoryExtension(): ExtensionFactory {
 			if (!meta.sessionsSinceDream?.includes(sessionId)) {
 				writeMeta(roots, { ...meta, sessionsSinceDream: [...(meta.sessionsSinceDream ?? []), sessionId] });
 			}
+		});
+
+		diffra.on("session_shutdown", () => {
+			stopped = true;
+			backgroundAbort.abort();
+			recallAbort?.abort();
 		});
 
 		diffra.on("before_agent_start", (event, ctx) => {
@@ -129,14 +140,25 @@ export function createMemoryExtension(): ExtensionFactory {
 			const current = roots;
 			if (!current || event.aborted || !memoryOn()) return;
 			const skip = wroteMemoryThisRun;
-			background = background.then(async () => {
-				if (!skip) await extract(current, ctx);
-				if (dreamOn()) await maybeDream(current, ctx);
-			});
+			const dreaming = dreamOn();
+			const signal = backgroundAbort.signal;
+			background = background
+				.then(async () => {
+					if (!skip && !stopped) await extract(current, ctx, signal);
+					if (dreaming && !stopped) await maybeDream(current, ctx, signal);
+				})
+				.catch((error: unknown) => {
+					// After the session ended there is no one to tell; its next session extracts again.
+					if (stopped) return;
+					ctx.ui.notify(
+						`Auto memory failed: ${error instanceof Error ? error.message : String(error)}`,
+						"warning",
+					);
+				});
 		});
 
 		/** Save durable facts from the messages since the last extraction. */
-		async function extract(current: MemoryRoots, ctx: ExtensionContext): Promise<void> {
+		async function extract(current: MemoryRoots, ctx: ExtensionContext, signal: AbortSignal): Promise<void> {
 			const branch = ctx.sessionManager.getBranch();
 			const meta = readMeta(current);
 			const sessionId = ctx.sessionManager.getSessionId();
@@ -158,24 +180,27 @@ export function createMemoryExtension(): ExtensionFactory {
 				registry: ctx.modelRegistry,
 				maxTurns: limit(settings()?.agentMaxTurns, 5),
 				maxTimeMinutes: limit(settings()?.agentTimeoutMinutes, 2),
-				signal: new AbortController().signal,
+				signal,
 			});
+			// An interrupted extraction leaves the cursor, so the messages are read again next time.
+			if (signal.aborted) return;
 			writeMeta(current, { ...readMeta(current), extractedThrough: { sessionId, entryId: last.id } });
 		}
 
 		/** Dream when a day and five other sessions have passed since the last dream. */
-		async function maybeDream(current: MemoryRoots, ctx: ExtensionContext): Promise<void> {
+		async function maybeDream(current: MemoryRoots, ctx: ExtensionContext, signal: AbortSignal): Promise<void> {
 			const meta = readMeta(current);
 			const sessionId = ctx.sessionManager.getSessionId();
 			const others = (meta.sessionsSinceDream ?? []).filter((id) => id !== sessionId);
 			const hours = (Date.now() - (meta.lastDreamAt ?? 0)) / 3_600_000;
 			if (hours < DREAM_MIN_HOURS || others.length < DREAM_MIN_SESSIONS) return;
-			await dream(current, ctx);
+			await dream(current, ctx, signal);
 		}
 
-		async function dream(current: MemoryRoots, ctx: ExtensionContext): Promise<boolean> {
+		async function dream(current: MemoryRoots, ctx: ExtensionContext, signal: AbortSignal): Promise<boolean> {
 			const model = resolveFastModel(diffra.getSettings(), ctx.modelRegistry, ctx.model);
 			if (!model) return false;
+			const sessionId = ctx.sessionManager.getSessionId();
 			const result = await runMemoryAgent({
 				name: "managed-auto-memory-dreamer",
 				systemPrompt: "You consolidate the auto memory of a coding agent.",
@@ -186,13 +211,10 @@ export function createMemoryExtension(): ExtensionFactory {
 				registry: ctx.modelRegistry,
 				maxTurns: limit(settings()?.agentMaxTurns, 8),
 				maxTimeMinutes: limit(settings()?.agentTimeoutMinutes, 5),
-				signal: new AbortController().signal,
+				signal,
 			});
-			writeMeta(current, {
-				...readMeta(current),
-				lastDreamAt: Date.now(),
-				sessionsSinceDream: [ctx.sessionManager.getSessionId()],
-			});
+			if (signal.aborted) return false;
+			writeMeta(current, { ...readMeta(current), lastDreamAt: Date.now(), sessionsSinceDream: [sessionId] });
 			return result.touched;
 		}
 
@@ -266,7 +288,7 @@ export function createMemoryExtension(): ExtensionFactory {
 				const current = roots ?? memoryRoots(ctx.cwd);
 				ctx.ui.notify("Consolidating auto memory...", "info");
 				try {
-					const changed = await dream(current, ctx);
+					const changed = await dream(current, ctx, backgroundAbort.signal);
 					ctx.ui.notify(changed ? "Auto memory consolidated." : "Auto memory is already consolidated.", "info");
 				} catch (error) {
 					ctx.ui.notify(

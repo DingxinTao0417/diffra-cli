@@ -64,9 +64,11 @@ import { assertValidSessionId, SessionManager } from "./core/session-manager.ts"
 import { collectSettingsDiagnostics, deduplicateDiagnostics } from "./core/settings-diagnostics.ts";
 import { SettingsManager } from "./core/settings-manager.ts";
 import { printTimings, resetTimings, time } from "./core/timings.ts";
+import { resolveReadPath } from "./core/tools/path-utils.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "./core/trust-manager.ts";
 import { builtInExtensions } from "./extensions/index.ts";
 import { loadMcpCommand } from "./extensions/mcp/cli.lazy.ts";
+import { prepareStartupWorktree } from "./extensions/worktree/startup.ts";
 import { runMigrations, showDeprecationWarnings } from "./migrations.ts";
 import { writeDiagnosticsToStderr } from "./modes/diagnostics-stderr.ts";
 import { InteractiveMode, runPrintMode, runRpcMode } from "./modes/index.ts";
@@ -706,6 +708,27 @@ export async function main(args: string[], options?: MainOptions) {
 	validateForkFlags(parsed);
 	validateSessionIdFlags(parsed);
 
+	// Path flags resolve against the directory Diffra was started in, even when it moves into a worktree.
+	const launchCwd = cwd;
+	if (parsed.worktree !== undefined) {
+		const symlinkDirectories = SettingsManager.create(cwd, agentDir).getSettings().worktree?.symlinkDirectories;
+		const prepared = await prepareStartupWorktree(cwd, parsed.worktree, symlinkDirectories);
+		if (prepared.kind === "error") {
+			console.error(chalk.red(`Error: ${prepared.message}`));
+			process.exit(1);
+		}
+		const { worktree } = prepared;
+		console.error(
+			chalk.dim(
+				`${prepared.created ? "Created" : "Using"} worktree "${worktree.slug}" at ${worktree.worktreePath} on branch ${worktree.worktreeBranch}`,
+			),
+		);
+		parsed.fileArgs = parsed.fileArgs.map((fileArg) => resolveReadPath(fileArg, launchCwd));
+		if (parsed.sessionDir) parsed.sessionDir = resolvePath(parsed.sessionDir, launchCwd);
+		process.chdir(worktree.worktreePath);
+		cwd = worktree.worktreePath;
+	}
+
 	// Run migrations (pass cwd for project-local migrations)
 	const { migratedAuthProviders: migratedProviders, deprecationWarnings } = runMigrations(cwd);
 	time("runMigrations");
@@ -779,10 +802,10 @@ export async function main(args: string[], options?: MainOptions) {
 	const trustPromptMode: AppMode = parsed.help || parsed.listModels !== undefined ? "print" : appMode;
 	const projectTrustByCwd = new Map<string, boolean>();
 
-	const resolvedExtensionPaths = resolveCliPaths(cwd, parsed.extensions);
-	const resolvedSkillPaths = resolveCliPaths(cwd, parsed.skills);
-	const resolvedPromptTemplatePaths = resolveCliPaths(cwd, parsed.promptTemplates);
-	const resolvedThemePaths = resolveCliPaths(cwd, parsed.themes);
+	const resolvedExtensionPaths = resolveCliPaths(launchCwd, parsed.extensions);
+	const resolvedSkillPaths = resolveCliPaths(launchCwd, parsed.skills);
+	const resolvedPromptTemplatePaths = resolveCliPaths(launchCwd, parsed.promptTemplates);
+	const resolvedThemePaths = resolveCliPaths(launchCwd, parsed.themes);
 	// Interactive mode installs and refreshes packages again on /reload, /new, /resume and /fork while the TUI
 	// draws on the terminal, where git and npm output would corrupt its screen (#11264). Their output is
 	// captured, and until the TUI starts each install is announced on stderr instead.

@@ -47,6 +47,8 @@ export interface Args {
 	noThemes?: boolean;
 	noContextFiles?: boolean;
 	listModels?: string | true;
+	/** Start in a git worktree: a name, `#<pr>`, a pull request URL, or `true` for a generated name. */
+	worktree?: string | true;
 	offline?: boolean;
 	tuiMode?: TuiMode;
 	verbose?: boolean;
@@ -222,6 +224,14 @@ export function parseArgs(args: string[]): Args {
 			} else {
 				result.listModels = true;
 			}
+		} else if (arg === "--worktree") {
+			if (i + 1 < args.length && !args[i + 1].startsWith("-") && !args[i + 1].startsWith("@")) {
+				result.worktree = args[++i];
+			} else {
+				result.worktree = true;
+			}
+		} else if (arg.startsWith("--worktree=")) {
+			result.worktree = arg.slice("--worktree=".length) || true;
 		} else if (arg === "--tui-mode") {
 			const mode = args[i + 1];
 			if (mode === "regular" || mode === "fullscreen") {
@@ -341,6 +351,7 @@ ${chalk.bold("Options:")}
   --approve, -a                  Trust project-local files for this run
   --no-approve, -na              Ignore project-local files for this run
   --offline                      Disable startup network operations (same as DIFFRA_OFFLINE=1)
+  --worktree [name|#N|PR-url]    Start in a git worktree under .diffra/worktrees (a new one, or an existing one by name)
   --                             End option parsing; treat remaining arguments as messages/files
   --help, -h                     Show this help
   --version, -v                  Show version number

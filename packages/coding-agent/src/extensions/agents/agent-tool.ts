@@ -30,6 +30,8 @@ const EXCLUDED_FROM_SUBAGENTS = new Set([
 	"exit_plan_mode",
 	"get_goal",
 	"update_goal",
+	"enter_worktree",
+	"exit_worktree",
 	TASK_STOP_TOOL_NAME,
 ]);
 

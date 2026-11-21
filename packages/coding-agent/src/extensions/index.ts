@@ -12,6 +12,7 @@ import todoExtension from "./todo/index.ts";
 import toolSearchExtension from "./tool-search/index.ts";
 import webFetchExtension from "./web-fetch/index.ts";
 import webSearchExtension from "./web-search/index.ts";
+import worktreeExtension from "./worktree/index.ts";
 
 export const builtInExtensions: InlineExtension[] = [
 	{ name: "llama.cpp", factory: llamaExtension, builtin: true },
@@ -20,8 +21,8 @@ export const builtInExtensions: InlineExtension[] = [
 	// Not replaceable: approval modes guard every tool call, so another extension's `/plan` must not remove them.
 	{ name: "approval", factory: approvalExtension, builtin: true },
 	// Replaceable: an extension that registers `codemode`, `tool_search`, `todo_write`, `web_fetch`,
-	// `web_search`, `agent`, `/goal`, `/loop`, or `/mcp` (such as a third-party MCP extension) takes over instead of running
-	// alongside the built-in one.
+	// `web_search`, `agent`, `/goal`, `/loop`, `enter_worktree`, or `/mcp` (such as a third-party MCP
+	// extension) takes over instead of running alongside the built-in one.
 	{ name: "codemode", factory: codemodeExtension, replaceable: true, builtin: true },
 	{ name: "tool-search", factory: toolSearchExtension, replaceable: true, builtin: true },
 	{ name: "mcp", factory: mcpExtension, replaceable: true, builtin: true },
@@ -32,4 +33,5 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "memory", factory: memoryExtension, replaceable: true, builtin: true },
 	{ name: "goals", factory: goalsExtension, replaceable: true, builtin: true },
 	{ name: "cron", factory: cronExtension, replaceable: true, builtin: true },
+	{ name: "worktree", factory: worktreeExtension, replaceable: true, builtin: true },
 ];

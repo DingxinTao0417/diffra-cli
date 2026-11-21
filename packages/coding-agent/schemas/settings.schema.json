@@ -912,6 +912,28 @@
         }
       }
     },
+    "worktree": {
+      "type": "object",
+      "properties": {
+        "symlinkDirectories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Directories, relative to the repository root, to link into new worktrees instead of copying, such as node_modules. Absolute paths and entries with .. are ignored."
+        }
+      }
+    },
+    "ui": {
+      "type": "object",
+      "properties": {
+        "hideBuiltinWorktreeIndicator": {
+          "type": "boolean",
+          "description": "Hide the active worktree in the footer.",
+          "default": false
+        }
+      }
+    },
     "disableAllHooks": {
       "type": "boolean",
       "description": "Run no hooks.",
