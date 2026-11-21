@@ -19,7 +19,6 @@ packages/ai/src/providers/.model-generation-*/
 .vscode/
 .zed/
 .idea/
-.claude/
 *.swp
 *.swo
 *~
