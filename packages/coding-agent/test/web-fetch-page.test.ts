@@ -1,23 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { rewriteGitHubBlobUrl, upgradeToHttps } from "../src/extensions/web-fetch/fetch-tool.ts";
-import { htmlToText } from "../src/extensions/web-fetch/html-to-text.ts";
+import { htmlToMarkdown } from "../src/extensions/web-fetch/html-to-markdown.ts";
 import { fetchPage, isPrivateHost, isSameSiteRedirect } from "../src/extensions/web-fetch/page-fetch.ts";
 import { isPreapprovedUrl } from "../src/extensions/web-fetch/preapproved-hosts.ts";
 
-describe("htmlToText", () => {
-	it("keeps headings, paragraphs, lists, links, and code, and drops scripts, styles, and images", () => {
+describe("htmlToMarkdown", () => {
+	it("converts with turndown's defaults and drops scripts, styles, noscript, and images", () => {
 		const html = `<html><head><title>Guide &amp; Notes</title><style>p{color:red}</style></head>
 <body><h1>Install</h1><p>Run <code>npm i</code> then read <a href="https://example.com/docs">the docs</a>.</p>
-<script>alert(1)</script><img src="x.png"><ul><li>First</li><li>Second &lt;b&gt;</li></ul>
-<pre>line 1
-  line 2</pre></body></html>`;
-		expect(htmlToText(html)).toBe(
-			"# Guide & Notes\n\n# Install\n\nRun `npm i` then read [the docs](https://example.com/docs).\n\n- First\n- Second <b>\n\n```\nline 1\n  line 2\n```",
+<script>alert(1)</script><noscript>Enable JS</noscript><img src="data:image/png;base64,AAAA"><ul><li>First</li><li>Second &lt;b&gt;</li></ul>
+<pre><code>line 1
+  line 2</code></pre></body></html>`;
+		expect(htmlToMarkdown(html)).toBe(
+			"Guide & Notes\n\nInstall\n=======\n\nRun `npm i` then read [the docs](https://example.com/docs).\n\n*   First\n*   Second <b>\n\n    line 1\n      line 2",
 		);
-	});
-
-	it("decodes numeric entities and drops javascript links", () => {
-		expect(htmlToText('<p>&#169; &#x4e2d; <a href="javascript:void(0)">click</a></p>')).toBe("© 中 click");
 	});
 });
 

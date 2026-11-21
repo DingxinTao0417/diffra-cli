@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall, getCurrentSystemPrompt, type TranscriptContext } from "@diffra-ai/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWebFetchExtension } from "../../src/extensions/web-fetch/index.ts";
@@ -60,7 +62,7 @@ describe("web_fetch tool", () => {
 			expect.stringMatching(/^https:\/\/example\.com\/news/),
 			expect.anything(),
 		]);
-		expect(sideRequests[0]).toContain("# Release");
+		expect(sideRequests[0]).toContain("Release\\n=======");
 		expect(sideRequests[0]).toContain('The user requested the following: \\"What ships?\\"');
 		const text = resultText(harness);
 		expect(text).toContain("URL: http://example.com/news (final: https://example.com/news)");
@@ -115,6 +117,30 @@ describe("web_fetch tool", () => {
 		const path = /saved to (.+\.png)\./.exec(text)?.[1];
 		expect(path).toBeDefined();
 		expect([...readFileSync(path as string)]).toEqual([137, 80, 78, 71, 0, 1]);
+	});
+
+	it("saves a PDF and says how to get its text when pdftotext is missing", async () => {
+		const harness = await setup();
+		// An empty PATH: no pdftotext, whatever this machine has installed.
+		const emptyDir = mkdtempSync(join(tmpdir(), "diffra-no-pdftotext-"));
+		vi.stubEnv("PATH", emptyDir);
+		try {
+			vi.stubGlobal(
+				"fetch",
+				async () =>
+					new Response("%PDF-1.4\n...", { status: 200, headers: { "content-type": "application/octet-stream" } }),
+			);
+			harness.setResponses([call({ url: "https://example.com/doc", prompt: "p" }), fauxAssistantMessage("done")]);
+			await harness.session.prompt("fetch");
+		} finally {
+			vi.unstubAllEnvs();
+			rmSync(emptyDir, { recursive: true, force: true });
+		}
+		const text = resultText(harness);
+		expect(text).toContain(
+			"[No text could be extracted from this binary content. pdftotext is not installed. Install poppler-utils to enable PDF text extraction",
+		);
+		expect(text).toMatch(/saved to .+\.pdf\./);
 	});
 
 	it("reports HTTP errors and invalid URLs as tool errors", async () => {

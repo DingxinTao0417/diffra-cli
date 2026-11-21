@@ -12,13 +12,13 @@ Diffra has two built-in web tools: `web_fetch` reads one URL, and `web_search` s
 | `prompt` | yes | What to extract from the page |
 | `format` | no | Only the `Accept` header: `auto` (default) prefers Markdown, then HTML, then plain text; `markdown`, `html`, and `text` prefer that type |
 
-Diffra fetches the URL, turns HTML into Markdown-like text, and asks a model to answer `prompt` from the page. The answer comes back after a header with the URL, status, content type, and size:
+Diffra fetches the URL, converts HTML to Markdown with [turndown](https://github.com/mixmark-io/turndown) (leaving out scripts, styles, and images), and asks a model to answer `prompt` from the page. The answer comes back after a header with the URL, status, content type, and size:
 
 - `http://` URLs to public hosts without an explicit port are fetched over HTTPS. When the HTTPS connection fails, the URL is fetched as given. Localhost, single-label hosts, `.local`/`.internal`/`.lan` names, and private IP addresses are fetched as given.
 - GitHub `blob` URLs are fetched from `raw.githubusercontent.com`.
 - Redirects within the same host (with or without `www.`), scheme, and port are followed, up to 10. A redirect to another host is not followed; the result names the target so the model can fetch it in a new call.
 - Responses are limited to 10 MB and 60 seconds. Text longer than 100,000 characters is cut, and the full text is saved to a temporary file whose path the result names.
-- Binary content, such as images, PDFs, and archives, is saved to a temporary file. Use `read` on saved images. Diffra does not extract text from PDFs.
+- Binary content, such as images, PDFs, and archives, is saved to a temporary file. Use `read` on saved images. When the `pdftotext` program is installed (from poppler-utils, or the xpdf build that ships with Git for Windows), the text of a PDF is extracted, up to 100,000 characters, and used like a page's text; otherwise the result says how to install it.
 - Markdown pages from well-known documentation sites (for example `developer.mozilla.org` and `docs.python.org`) are returned as fetched, without the model step.
 - The same URL with the same `format` is served from a cache for 15 minutes within a session.
 
@@ -75,3 +75,9 @@ A search that runs out of time returns what arrived when at least one search ran
 | | `WEB_SEARCH_API_KEY` | unset | Key for `WEB_SEARCH_BASE_URL`; `DASHSCOPE_API_KEY` is used when it is unset |
 
 Empty environment variables count as unset. Other search services, such as Tavily, can be added as [MCP servers](mcp.md).
+
+## Differences from Qwen Code
+
+- `pdftotext` counts as installed when it starts at all; Qwen Code also requires `pdftotext -v` to exit with 0, which the xpdf build does not.
+- `web_search` uses only the DashScope search agent; the Qwen subscription search backend is not included.
+- Neither tool asks for permission in the default `yolo` [approval mode](approval-modes.md).

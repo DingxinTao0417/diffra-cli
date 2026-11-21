@@ -15,8 +15,9 @@ import type { Settings } from "../../core/settings-schema.ts";
 import { formatSize } from "../../core/tools/truncate.ts";
 import { getDiffraUserAgent } from "../../utils/diffra-user-agent.ts";
 import { writeOutputFile } from "../../utils/output-files.ts";
-import { htmlToText } from "./html-to-text.ts";
+import { htmlToMarkdown } from "./html-to-markdown.ts";
 import { fetchPage, isConnectionError, isPrivateHost, type PageFetchResult } from "./page-fetch.ts";
+import { extractPdfText } from "./pdf-text.ts";
 import { isPreapprovedUrl } from "./preapproved-hosts.ts";
 
 export const WEB_FETCH_TOOL_NAME = "web_fetch";
@@ -56,7 +57,7 @@ const ACCEPT_HEADERS: Record<WebFetchFormat, string> = {
 const DESCRIPTION = `Fetches content from a specified URL and processes it using an AI model
 - Takes a URL and a prompt as input
 - Supports content negotiation for markdown (reduces tokens by ~80%)
-- Fetches the URL content and converts HTML to Markdown-like text (links preserved)
+- Fetches the URL content and converts HTML to Markdown (links preserved)
 - Processes the content with the prompt using an AI model
 - Returns the model's response about the content, prefixed with fetch metadata (HTTP status, content type, size)
 - Use this tool when you need to retrieve and analyze web content
@@ -66,7 +67,7 @@ Usage notes:
   - The URL must be a fully-formed valid URL
   - Plain-http URLs to public hosts are upgraded to https automatically; localhost and private hosts are fetched as given
   - When a URL redirects to a different host, the redirect is NOT followed; the tool returns the redirect URL so you can call web_fetch again with it
-  - Binary content (PDFs, images, archives) is saved to a local file and the result includes its path; use read on images
+  - Binary content (PDFs, images, archives) is saved to a local file and the result includes its path; use read on images. The text of a PDF is extracted when pdftotext is installed
   - Repeated fetches of the same URL within 15 minutes are served from a cache
   - The prompt should describe what information you want to extract from the page
   - format (optional) only sets the Accept header: "auto" (default) prefers markdown and accepts HTML, text, or anything else; "markdown", "html", and "text" prefer that type. All content is normalized to text.
@@ -83,8 +84,8 @@ interface FetchedPage {
 	content: string;
 	/** The content was cut to the size limit; the full text is in `fullTextPath`. */
 	fullTextPath?: string;
-	/** Binary content saved to a file. */
-	binary?: { path: string; mimeType: string };
+	/** Binary content saved to a file; `note` says why no text came out of it. */
+	binary?: { path: string; mimeType: string; note?: string };
 }
 
 type PageRedirect = Extract<PageFetchResult, { kind: "redirect" }>;
@@ -179,8 +180,10 @@ async function processPage(
 		details: { summary: `${summary}${suffix}` },
 	});
 
-	if (page.binary && !page.content)
-		return result(`${header}\n\n[No text could be extracted from this binary content.]${binaryNote}`);
+	if (page.binary && !page.content) {
+		const why = page.binary.note ? ` ${page.binary.note}` : "";
+		return result(`${header}\n\n[No text could be extracted from this binary content.${why}]${binaryNote}`);
+	}
 	if (isPreapprovedUrl(page.finalUrl) && page.contentType.includes("text/markdown") && !page.fullTextPath) {
 		return result(`${header}\n\n${page.content}${binaryNote}`);
 	}
@@ -270,7 +273,7 @@ async function getPage(
 	if (response.status < 200 || response.status >= 300) {
 		throw new Error(`Request failed with status code ${response.status} ${response.statusText}`);
 	}
-	const page = await toPage(response);
+	const page = await toPage(response, signal);
 	if (!usedPlainHttp && page.content.length <= MAX_CACHEABLE_CHARS) {
 		cache.delete(key);
 		cache.set(key, page);
@@ -279,7 +282,10 @@ async function getPage(
 	return page;
 }
 
-async function toPage(response: Extract<PageFetchResult, { kind: "response" }>): Promise<FetchedPage> {
+async function toPage(
+	response: Extract<PageFetchResult, { kind: "response" }>,
+	signal: AbortSignal,
+): Promise<FetchedPage> {
 	const mimeType = (response.contentType.split(";")[0] ?? "").trim().toLowerCase();
 	const base = {
 		kind: "page" as const,
@@ -290,12 +296,16 @@ async function toPage(response: Extract<PageFetchResult, { kind: "response" }>):
 		byteLength: response.body.length,
 		finalUrl: response.finalUrl,
 	};
-	if (isBinary(mimeType, response.body)) {
-		const path = await writeOutputFile("diffra-web-fetch", extensionFor(mimeType), response.body);
-		return { ...base, content: "", binary: { path, mimeType } };
+	const pdf = mimeType === "application/pdf" || response.body.subarray(0, 5).toString("latin1") === "%PDF-";
+	if (pdf || isBinary(mimeType, response.body)) {
+		const path = await writeOutputFile("diffra-web-fetch", pdf ? ".pdf" : extensionFor(mimeType), response.body);
+		if (!pdf) return { ...base, content: "", binary: { path, mimeType } };
+		const text = await extractPdfText(path, signal);
+		if (text.kind === "none") return { ...base, content: "", binary: { path, mimeType, note: text.reason } };
+		return { ...base, content: text.text, binary: { path, mimeType } };
 	}
 	const decoded = response.body.toString("utf-8");
-	const content = mimeType === "text/html" || mimeType === "application/xhtml+xml" ? htmlToText(decoded) : decoded;
+	const content = mimeType === "text/html" || mimeType === "application/xhtml+xml" ? markdownOf(decoded) : decoded;
 	if (content.length <= MAX_CONTENT_CHARS) return { ...base, content };
 	const fullTextPath = await writeOutputFile("diffra-web-fetch", ".txt", content);
 	return {
@@ -303,6 +313,15 @@ async function toPage(response: Extract<PageFetchResult, { kind: "response" }>):
 		content: `${content.slice(0, MAX_CONTENT_CHARS - 2000)}\n\n[Content truncated to ${MAX_CONTENT_CHARS - 2000} of ${content.length} characters.]`,
 		fullTextPath,
 	};
+}
+
+/** Markdown of a page; HTML turndown cannot parse is kept as it came, as in Qwen Code. */
+function markdownOf(html: string): string {
+	try {
+		return htmlToMarkdown(html);
+	} catch {
+		return html;
+	}
 }
 
 const TEXT_MIME_PATTERN =
