@@ -1,9 +1,10 @@
 import type * as ChildProcess from "node:child_process";
 import type * as Fs from "node:fs";
 import type * as Os from "node:os";
+import { mkdirSync, writeFileSync } from "fs";
 import { arch, platform } from "os";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ensureTool, getLatestVersion, type ToolStatus } from "../src/utils/tools-manager.ts";
+import { ensureTool, type ToolStatus } from "../src/utils/tools-manager.ts";
 
 const originalOffline = process.env.DIFFRA_OFFLINE;
 
@@ -12,6 +13,8 @@ vi.mock("fs", async (importOriginal) => {
 	return {
 		...actual,
 		existsSync: vi.fn(() => false),
+		mkdirSync: vi.fn(),
+		writeFileSync: vi.fn(),
 	};
 });
 
@@ -38,77 +41,6 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.mocked(arch).mockReturnValue("x64");
 	vi.mocked(platform).mockReturnValue("linux");
-});
-
-function redirectResponse(location: string): Response {
-	return new Response(null, { status: 302, headers: { location } });
-}
-
-describe("getLatestVersion", () => {
-	it("resolves the version from the release page redirect", async () => {
-		const fetchMock = vi.fn(async () => redirectResponse("https://github.com/sharkdp/fd/releases/tag/v10.4.2"));
-		vi.stubGlobal("fetch", fetchMock);
-
-		await expect(getLatestVersion("sharkdp/fd")).resolves.toBe("10.4.2");
-		expect(fetchMock).toHaveBeenCalledWith(
-			"https://github.com/sharkdp/fd/releases/latest",
-			expect.objectContaining({ redirect: "manual" }),
-		);
-	});
-
-	it("keeps tags without a v prefix intact", async () => {
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(async () => redirectResponse("https://github.com/BurntSushi/ripgrep/releases/tag/15.2.0")),
-		);
-
-		await expect(getLatestVersion("BurntSushi/ripgrep")).resolves.toBe("15.2.0");
-	});
-
-	it("resolves relative redirect targets", async () => {
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(async () => redirectResponse("/sharkdp/fd/releases/tag/v10.4.2")),
-		);
-
-		await expect(getLatestVersion("sharkdp/fd")).resolves.toBe("10.4.2");
-	});
-
-	it("discards the redirect response body", async () => {
-		const response = new Response("<html></html>", {
-			status: 302,
-			headers: { location: "https://github.com/sharkdp/fd/releases/tag/v10.4.2" },
-		});
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(async () => response),
-		);
-
-		await expect(getLatestVersion("sharkdp/fd")).resolves.toBe("10.4.2");
-		expect(response.bodyUsed).toBe(true);
-	});
-
-	it("fails clearly when the endpoint does not redirect", async () => {
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(async () => new Response("not found", { status: 404 })),
-		);
-
-		await expect(getLatestVersion("sharkdp/fd")).rejects.toThrow(
-			"Failed to resolve latest sharkdp/fd release: HTTP 404 without redirect",
-		);
-	});
-
-	it("fails clearly when the redirect does not point at a release tag", async () => {
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(async () => redirectResponse("https://github.com/login")),
-		);
-
-		await expect(getLatestVersion("sharkdp/fd")).rejects.toThrow(
-			"Failed to resolve latest sharkdp/fd release: unexpected redirect to https://github.com/login",
-		);
-	});
 });
 
 describe("ensureTool", () => {
@@ -151,6 +83,31 @@ describe("ensureTool", () => {
 				message: "Failed to download fd: fetch failed: connect ETIMEDOUT 140.82.113.3:443",
 			},
 		]);
+	});
+
+	it("rejects an archive whose SHA-256 does not match the pinned hash before writing it", async () => {
+		delete process.env.DIFFRA_OFFLINE;
+		const fetchMock = vi.fn(async () => new Response("not the fd release archive"));
+		vi.stubGlobal("fetch", fetchMock);
+		const statuses: ToolStatus[] = [];
+
+		const result = await ensureTool("fd", (status) => statuses.push(status));
+
+		expect(result).toBeUndefined();
+		expect(fetchMock).toHaveBeenCalledWith(
+			"https://github.com/sharkdp/fd/releases/download/v10.5.2/fd-v10.5.2-x86_64-unknown-linux-musl.tar.gz",
+			expect.anything(),
+		);
+		expect(statuses).toEqual([
+			{ type: "info", message: "fd not found. Downloading..." },
+			{
+				type: "warning",
+				message:
+					"Failed to download fd: Checksum mismatch for fd-v10.5.2-x86_64-unknown-linux-musl.tar.gz: expected 7e2d07fa2b8807642aaec67b7e2972a9fbe4db26fcb340a7372392db42b26694, got aa4c5a68952e57f095b6cd3f8ff834dda51334d93f50fecb7cc2d49d9762a899",
+			},
+		]);
+		expect(mkdirSync).not.toHaveBeenCalled();
+		expect(writeFileSync).not.toHaveBeenCalled();
 	});
 
 	// #11209: ARM32 previously fell back to x86-64 release archives.

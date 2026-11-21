@@ -1,15 +1,12 @@
 import { type SpawnSyncReturns, spawnSync } from "child_process";
-import { chmodSync, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "fs";
+import { createHash } from "crypto";
+import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "fs";
 import { arch, platform } from "os";
 import { join } from "path";
-import { Readable } from "stream";
-import { pipeline } from "stream/promises";
-import { getBinDir, VERSION } from "../config.ts";
-import { getDiffraUserAgent } from "./diffra-user-agent.ts";
+import { getBinDir } from "../config.ts";
 import { fetchWithRetry } from "./management-http.ts";
 
 const TOOLS_DIR = getBinDir();
-const NETWORK_TIMEOUT_MS = 10_000;
 const DOWNLOAD_TIMEOUT_MS = 120_000;
 
 function isOfflineModeEnabled(): boolean {
@@ -18,19 +15,31 @@ function isOfflineModeEnabled(): boolean {
 	return value === "1" || value.toLowerCase() === "true" || value.toLowerCase() === "yes";
 }
 
+type ReleaseTarget =
+	| "x86_64-apple-darwin.tar.gz"
+	| "aarch64-apple-darwin.tar.gz"
+	| "x86_64-unknown-linux-musl.tar.gz"
+	| "aarch64-unknown-linux-musl.tar.gz"
+	| "x86_64-pc-windows-msvc.zip"
+	| "aarch64-pc-windows-msvc.zip";
+
 interface ToolConfig {
 	name: string;
 	repo: string; // GitHub repo (e.g., "sharkdp/fd")
 	binaryName: string; // Name of the binary inside the archive
 	systemBinaryNames?: string[]; // Alternative system command names to try before downloading
 	tagPrefix: string; // Prefix for tags (e.g., "v" for v1.0.0, "" for 1.0.0)
-	getAssetName: (version: string, target: string) => string;
+	// Pinned so a replaced release asset cannot be installed. To bump, take the new
+	// hashes from the release asset digests: gh api repos/<repo>/releases/tags/<tag>
+	version: string;
+	sha256: Record<ReleaseTarget, string>;
+	getAssetName: (version: string, target: ReleaseTarget) => string;
 }
 
 // Map Node's platform/arch to the release target suffix shared by fd and ripgrep.
 // Only x64 and arm64 are mapped. Other architectures (e.g. ARM32 `arm`, `ia32`)
 // must not fall back to x86-64 binaries (#11209).
-function getReleaseTarget(plat: string, architecture: string): string | undefined {
+function getReleaseTarget(plat: string, architecture: string): ReleaseTarget | undefined {
 	const archStr = architecture === "arm64" ? "aarch64" : architecture === "x64" ? "x86_64" : undefined;
 	if (!archStr) return undefined;
 	if (plat === "darwin") return `${archStr}-apple-darwin.tar.gz`;
@@ -46,6 +55,15 @@ const TOOLS: Record<string, ToolConfig> = {
 		binaryName: "fd",
 		systemBinaryNames: ["fd", "fdfind"],
 		tagPrefix: "v",
+		version: "10.5.2",
+		sha256: {
+			"x86_64-apple-darwin.tar.gz": "0f02e6000a8c896cd254cf4dccc7da1e604e77a32c6783609eed5e4cb07785e3",
+			"aarch64-apple-darwin.tar.gz": "81bf98a16d3d7230e4a9123fcede243d71ea31a577113476ed43f1cdf4773162",
+			"x86_64-unknown-linux-musl.tar.gz": "7e2d07fa2b8807642aaec67b7e2972a9fbe4db26fcb340a7372392db42b26694",
+			"aarch64-unknown-linux-musl.tar.gz": "63ea52cb31586e6d98efa2f06d73d542f16c7d0c4af0f07b579aaf9714cf907a",
+			"x86_64-pc-windows-msvc.zip": "7edac75ef96b7e9a01ebb251a21ee86ea365a09adcfb865f1ec3346a906153b6",
+			"aarch64-pc-windows-msvc.zip": "0ee570ad513e6e1909642dbd79bf7177cf3457652e912c27726582c0f49df86e",
+		},
 		getAssetName: (version, target) => `fd-v${version}-${target}`,
 	},
 	rg: {
@@ -53,6 +71,15 @@ const TOOLS: Record<string, ToolConfig> = {
 		repo: "BurntSushi/ripgrep",
 		binaryName: "rg",
 		tagPrefix: "",
+		version: "15.2.0",
+		sha256: {
+			"x86_64-apple-darwin.tar.gz": "af7825fcc69a2afc7a7aea55fc9af90e26421d8f20fe59df32e233c0b8a231c1",
+			"aarch64-apple-darwin.tar.gz": "3750b2e93f37e0c692657da574d7019a101c0084da05a790c83fd335bad973e4",
+			"x86_64-unknown-linux-musl.tar.gz": "33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c",
+			"aarch64-unknown-linux-musl.tar.gz": "800b1e7206afe799dfb5a6901f23147cfaabe0e52210538100f61e86e1740915",
+			"x86_64-pc-windows-msvc.zip": "71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5",
+			"aarch64-pc-windows-msvc.zip": "e4abca10c3a64ebea742667dd7009449d49403db5460dd6873e389fa2945360f",
+		},
 		getAssetName: (version, target) => `ripgrep-${version}-${target}`,
 	},
 };
@@ -90,56 +117,21 @@ export function getToolPath(tool: "fd" | "rg"): string | null {
 	return null;
 }
 
-// Resolve the latest release version from the release page redirect.
-// The api.github.com releases endpoint counts against the anonymous API
-// quota (60 requests/hour per IP), which is permanently exhausted behind
-// shared egress IPs such as corporate proxies and CI runners. The web
-// endpoint answers with a redirect to the tagged release at no quota cost
-// and lives on the same origin as the binary download itself.
-export async function getLatestVersion(repo: string): Promise<string> {
-	const response = await fetchWithRetry(
-		`https://github.com/${repo}/releases/latest`,
-		{
-			headers: { "User-Agent": getDiffraUserAgent(VERSION) },
-			redirect: "manual",
-		},
-		{ timeoutMs: NETWORK_TIMEOUT_MS },
-	);
-
-	// Only the status and headers matter here. Discard the body so the
-	// connection can be reused.
-	try {
-		await response.body?.cancel();
-	} catch {
-		// Discarding the body is best-effort.
-	}
-
-	const location = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
-	if (!location) {
-		throw new Error(`Failed to resolve latest ${repo} release: HTTP ${response.status} without redirect`);
-	}
-
-	const tag = new URL(location, "https://github.com").pathname.split("/").pop();
-	if (!tag || !location.includes("/releases/tag/")) {
-		throw new Error(`Failed to resolve latest ${repo} release: unexpected redirect to ${location}`);
-	}
-	return decodeURIComponent(tag).replace(/^v/, "");
-}
-
-// Download a file from URL
-async function downloadFile(url: string, dest: string): Promise<void> {
+// Download a release archive into memory and check it against its pinned SHA-256.
+// The archives are a few MB; holding them in memory keeps a mismatching file off disk.
+async function downloadVerifiedArchive(url: string, assetName: string, expectedSha256: string): Promise<Buffer> {
 	const response = await fetchWithRetry(url, undefined, { timeoutMs: DOWNLOAD_TIMEOUT_MS });
 
 	if (!response.ok) {
 		throw new Error(`Download failed with HTTP ${response.status}: ${url}`);
 	}
 
-	if (!response.body) {
-		throw new Error("No response body");
+	const archive = Buffer.from(await response.arrayBuffer());
+	const actualSha256 = createHash("sha256").update(archive).digest("hex");
+	if (actualSha256 !== expectedSha256) {
+		throw new Error(`Checksum mismatch for ${assetName}: expected ${expectedSha256}, got ${actualSha256}`);
 	}
-
-	const fileStream = createWriteStream(dest);
-	await pipeline(Readable.fromWeb(response.body as any), fileStream);
+	return archive;
 }
 
 function findBinaryRecursively(rootDir: string, binaryFileName: string): string | null {
@@ -255,21 +247,18 @@ async function downloadTool(tool: "fd" | "rg"): Promise<string> {
 		throw new Error(`Unsupported platform: ${plat}/${architecture}`);
 	}
 
-	// fd is pinned on darwin/x64, so skip the version lookup there.
-	const version =
-		tool === "fd" && plat === "darwin" && architecture === "x64" ? "10.3.0" : await getLatestVersion(config.repo);
-	const assetName = config.getAssetName(version, target);
+	const assetName = config.getAssetName(config.version, target);
+	const downloadUrl = `https://github.com/${config.repo}/releases/download/${config.tagPrefix}${config.version}/${assetName}`;
+	const archive = await downloadVerifiedArchive(downloadUrl, assetName, config.sha256[target]);
 
 	// Create tools directory
 	mkdirSync(TOOLS_DIR, { recursive: true });
 
-	const downloadUrl = `https://github.com/${config.repo}/releases/download/${config.tagPrefix}${version}/${assetName}`;
 	const archivePath = join(TOOLS_DIR, assetName);
 	const binaryExt = plat === "win32" ? ".exe" : "";
 	const binaryPath = join(TOOLS_DIR, config.binaryName + binaryExt);
 
-	// Download
-	await downloadFile(downloadUrl, archivePath);
+	writeFileSync(archivePath, archive);
 
 	// Extract into a unique temp directory. fd and rg downloads can run concurrently
 	// during startup, so sharing a fixed directory causes races.
