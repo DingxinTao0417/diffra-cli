@@ -1,26 +1,37 @@
 import {
-	Box,
 	type Component,
 	Container,
+	dispatchMouseEvent,
 	getCapabilities,
 	Image,
 	MouseRegion,
 	Spacer,
+	stripTerminalSequences,
 	Text,
 	type TUI,
 	type TuiMouseEvent,
+	visibleWidth,
 } from "@diffra-ai/tui";
 import type { ToolDefinition, ToolRenderContext, ToolRenderers } from "../../../core/extensions/types.ts";
 
 /** What this component needs from a tool: how to draw it, without executing it. */
 export type { ToolRenderers };
 
-import { formatToolCallWithArgs, getTextOutput as getRenderedTextOutput } from "../../../core/tools/render-utils.ts";
+import {
+	formatToolCallWithArgs,
+	formatToolDuration,
+	getTextOutput as getRenderedTextOutput,
+} from "../../../core/tools/render-utils.ts";
 import { ensurePngTranscoder } from "../../../utils/image-convert.ts";
 import { theme } from "../theme/theme.ts";
 import { keyHint, keyText } from "./keybinding-hints.ts";
+import { type ToolStatus, toolStatusMarker } from "./tool-status.ts";
 
 const FALLBACK_PREVIEW_LINES = 10;
+/** Columns of the status dot and its space before a call's first line. */
+const MARKER_WIDTH = 2;
+/** Columns of the "  ⎿ " the result hangs from. */
+const RESULT_INDENT = 4;
 
 export interface ToolExecutionOptions {
 	showImages?: boolean;
@@ -28,12 +39,118 @@ export interface ToolExecutionOptions {
 	outputPad?: number;
 }
 
+/** A part of a row as last drawn: where its lines start and which of the component's lines they show. */
+interface DrawnPart {
+	component: Component;
+	top: number;
+	count: number;
+	skipped: number;
+	height: number;
+	width: number;
+	left: number;
+}
+
+/**
+ * A tool row: the call after a status dot with the duration after its last line, and the result hanging under ⎿.
+ * The blank lines renderers put around their parts for the old panel layout are left out.
+ */
+class ToolRow implements Component {
+	call: Component | undefined;
+	result: Component | undefined;
+	status: ToolStatus = "running";
+	duration: string | undefined;
+	outputPad = 1;
+	private drawn: DrawnPart[] = [];
+	// Tool output can run to many thousands of lines, so the prefixed copy is rebuilt only when an input changes.
+	private cache?: { key: string; call?: readonly string[]; result?: readonly string[]; lines: string[] };
+
+	invalidate(): void {
+		this.cache = undefined;
+		this.call?.invalidate();
+		this.result?.invalidate();
+	}
+
+	render(width: number): string[] {
+		const tail = this.duration ? `  ${theme.fg("dim", this.duration)}` : "";
+		const callWidth = Math.max(1, width - this.outputPad * 2 - MARKER_WIDTH - visibleWidth(tail));
+		const resultWidth = Math.max(1, width - this.outputPad * 2 - RESULT_INDENT);
+		const callLines = this.call?.render(callWidth);
+		const resultLines = this.result?.render(resultWidth);
+		const key = `${width}|${this.status}|${this.duration ?? ""}|${this.outputPad}`;
+		if (this.cache?.key === key && this.cache.call === callLines && this.cache.result === resultLines) {
+			return this.cache.lines;
+		}
+
+		const pad = " ".repeat(this.outputPad);
+		const lines: string[] = [];
+		this.drawn = [];
+		if (this.call && callLines) {
+			const first = `${pad}${toolStatusMarker(this.status)} `;
+			const rest = pad + " ".repeat(MARKER_WIDTH);
+			this.drawPart(this.call, callLines, callWidth, this.outputPad + MARKER_WIDTH, [first, rest], tail, lines);
+		}
+		if (this.result && resultLines) {
+			const first = `${pad}${theme.fg("dim", "  ⎿ ")}`;
+			const rest = pad + " ".repeat(RESULT_INDENT);
+			this.drawPart(this.result, resultLines, resultWidth, this.outputPad + RESULT_INDENT, [first, rest], "", lines);
+		}
+		this.cache = { key, call: callLines, result: resultLines, lines };
+		return lines;
+	}
+
+	handleMouse(event: TuiMouseEvent): ReturnType<Container["handleMouse"]> {
+		const part = this.drawn.find(({ top, count }) => event.y >= top && event.y < top + count);
+		if (!part) return undefined;
+		return dispatchMouseEvent(part.component, {
+			...event,
+			x: event.x - part.left,
+			y: event.y - part.top + part.skipped,
+			width: part.width,
+			height: part.height,
+		});
+	}
+
+	/** Append a part's lines without its blank edges: `prefixes` go before its first and later lines, `suffix` after its last. */
+	private drawPart(
+		component: Component,
+		rendered: readonly string[],
+		width: number,
+		left: number,
+		prefixes: [string, string],
+		suffix: string,
+		lines: string[],
+	): void {
+		const isBlank = (line: string) => stripTerminalSequences(line).trim() === "";
+		let start = 0;
+		let end = rendered.length;
+		while (start < end && isBlank(rendered[start]!)) start++;
+		while (end > start && isBlank(rendered[end - 1]!)) end--;
+		this.drawn.push({
+			component,
+			top: lines.length,
+			count: end - start,
+			skipped: start,
+			height: rendered.length,
+			width,
+			left,
+		});
+		for (let index = start; index < end; index++) {
+			const line = rendered[index]!;
+			const prefix = index === start ? prefixes[0] : prefixes[1];
+			// Text pads lines to its width; the suffix follows the text itself.
+			lines.push(prefix + (suffix && index === end - 1 ? line.replace(/\s+$/u, "") + suffix : line));
+		}
+	}
+}
+
 export class ToolExecutionComponent extends Container {
-	private contentBox: Box;
+	private row = new ToolRow();
 	private contentText: Text;
 	private contentTextRegion: MouseRegion;
 	private selfRenderContainer: Container;
-	private selfRenderHeight = 0;
+	private contentHeight = 0;
+	/** The last lines returned without images, reused while the shell returns the same lines. */
+	private renderedLines?: { content: readonly string[]; lines: string[] };
 	private callRendererComponent?: Component;
 	private resultRendererComponent?: Component;
 	private rendererState: any = {};
@@ -84,21 +201,13 @@ export class ToolExecutionComponent extends Container {
 		this.ui = ui;
 		this.cwd = cwd;
 
-		this.addChild(new Spacer(1));
-
-		// Always create all shell variants. contentBox is used for default renderer-based composition.
+		// The row draws renderer-based tools and the generic fallback for tools without a definition.
 		// selfRenderContainer is used when the tool renders its own framing.
-		// contentText is reserved for generic fallback rendering when no tool definition exists.
-		this.contentBox = new Box(1, 1, (text: string) => theme.bg("toolPendingBg", text));
-		this.contentText = new Text("", 1, 1, (text: string) => theme.bg("toolPendingBg", text));
+		this.contentText = new Text("", 0, 0);
 		this.contentTextRegion = this.createResultRegion(this.contentText);
 		this.selfRenderContainer = new Container();
-
-		if (this.hasRendererDefinition()) {
-			this.addChild(this.getRenderShell() === "self" ? this.selfRenderContainer : this.contentBox);
-		} else {
-			this.addChild(this.contentTextRegion);
-		}
+		// A child, so that invalidation reaches the renderers' components.
+		this.addChild(this.isSelfRendered() ? this.selfRenderContainer : this.row);
 
 		this.updateDisplay();
 	}
@@ -117,6 +226,10 @@ export class ToolExecutionComponent extends Container {
 
 	private getRenderShell(): "default" | "self" {
 		return this.toolDefinition?.renderShell ?? "default";
+	}
+
+	private isSelfRendered(): boolean {
+		return this.hasRendererDefinition() && this.getRenderShell() === "self";
 	}
 
 	private getRenderContext(lastComponent: Component | undefined): ToolRenderContext {
@@ -239,76 +352,72 @@ export class ToolExecutionComponent extends Container {
 			return [];
 		}
 
-		if (this.hasRendererDefinition() && this.getRenderShell() === "self") {
-			const contentLines = this.selfRenderContainer.render(width);
-			this.selfRenderHeight = contentLines.length;
-			if (contentLines.length === 0 && this.imageComponents.length === 0) {
-				return [];
-			}
-
-			const lines: string[] = [];
-			if (contentLines.length > 0) {
-				lines.push("");
-				// Append in a loop: spreading hundreds of thousands of wrapped lines exceeds V8's argument limit.
-				for (const line of contentLines) lines.push(line);
-			}
-			for (let i = 0; i < this.imageComponents.length; i++) {
-				const spacer = this.imageSpacers[i];
-				if (spacer) {
-					lines.push(...spacer.render(width));
-				}
-				const imageComponent = this.imageComponents[i];
-				if (imageComponent) {
-					lines.push(...imageComponent.render(width));
-				}
-			}
-			return lines;
+		const contentLines = this.isSelfRendered() ? this.selfRenderContainer.render(width) : this.row.render(width);
+		this.contentHeight = contentLines.length;
+		if (contentLines.length === 0 && this.imageComponents.length === 0) {
+			return [];
+		}
+		const withoutImages = this.imageComponents.length === 0;
+		if (withoutImages && this.renderedLines?.content === contentLines) {
+			return this.renderedLines.lines;
 		}
 
-		return super.render(width);
+		const lines: string[] = [];
+		if (contentLines.length > 0) {
+			lines.push("");
+			// Append in a loop: spreading hundreds of thousands of wrapped lines exceeds V8's argument limit.
+			for (const line of contentLines) lines.push(line);
+		}
+		for (let i = 0; i < this.imageComponents.length; i++) {
+			const spacer = this.imageSpacers[i];
+			if (spacer) {
+				lines.push(...spacer.render(width));
+			}
+			const imageComponent = this.imageComponents[i];
+			if (imageComponent) {
+				lines.push(...imageComponent.render(width));
+			}
+		}
+		this.renderedLines = withoutImages ? { content: contentLines, lines } : undefined;
+		return lines;
 	}
 
 	override handleMouse(event: TuiMouseEvent): ReturnType<Container["handleMouse"]> {
-		if (!this.hasRendererDefinition() || this.getRenderShell() !== "self") return super.handleMouse(event);
-		if (event.y <= 0 || event.y > this.selfRenderHeight) return undefined;
-		return this.selfRenderContainer.handleMouse({
+		if (event.y <= 0 || event.y > this.contentHeight) return undefined;
+		const shell = this.isSelfRendered() ? this.selfRenderContainer : this.row;
+		return shell.handleMouse({
 			...event,
 			y: event.y - 1,
-			height: this.selfRenderHeight,
+			height: this.contentHeight,
 		});
 	}
 
 	private updateDisplay(): void {
 		this.argsPending = false;
-		const bgFn = this.isPartial
-			? (text: string) => theme.bg("toolPendingBg", text)
-			: this.result?.isError
-				? (text: string) => theme.bg("toolErrorBg", text)
-				: (text: string) => theme.bg("toolSuccessBg", text);
+		this.row.outputPad = this.outputPad;
+		this.row.status = this.isPartial ? "running" : this.result?.isError ? "failed" : "succeeded";
+		this.row.duration =
+			!this.isPartial && this.result?.durationMs !== undefined
+				? formatToolDuration(this.result.durationMs)
+				: undefined;
 
 		let hasContent = false;
 		this.hideComponent = false;
 		if (this.hasRendererDefinition()) {
-			const renderContainer = this.getRenderShell() === "self" ? this.selfRenderContainer : this.contentBox;
-			if (renderContainer instanceof Box) {
-				renderContainer.setBgFn(bgFn);
-				renderContainer.setPaddingX(this.outputPad);
-			}
-			renderContainer.clear();
-
+			const parts: Component[] = [];
 			const callRenderer = this.getCallRenderer();
 			if (!callRenderer) {
-				renderContainer.addChild(this.createResultRegion(this.createCallFallback()));
+				parts.push(this.createResultRegion(this.createCallFallback()));
 				hasContent = true;
 			} else {
 				try {
 					const component = callRenderer(this.args, theme, this.getRenderContext(this.callRendererComponent));
 					this.callRendererComponent = component;
-					renderContainer.addChild(this.createResultRegion(component));
+					parts.push(this.createResultRegion(component));
 					hasContent = true;
 				} catch {
 					this.callRendererComponent = undefined;
-					renderContainer.addChild(this.createResultRegion(this.createCallFallback()));
+					parts.push(this.createResultRegion(this.createCallFallback()));
 					hasContent = true;
 				}
 			}
@@ -318,7 +427,7 @@ export class ToolExecutionComponent extends Container {
 				if (!resultRenderer) {
 					const component = this.createResultFallback();
 					if (component) {
-						renderContainer.addChild(this.createResultRegion(component));
+						parts.push(this.createResultRegion(component));
 						hasContent = true;
 					}
 				} else {
@@ -330,22 +439,29 @@ export class ToolExecutionComponent extends Container {
 							this.getRenderContext(this.resultRendererComponent),
 						);
 						this.resultRendererComponent = component;
-						renderContainer.addChild(this.createResultRegion(component));
+						parts.push(this.createResultRegion(component));
 						hasContent = true;
 					} catch {
 						this.resultRendererComponent = undefined;
 						const component = this.createResultFallback();
 						if (component) {
-							renderContainer.addChild(this.createResultRegion(component));
+							parts.push(this.createResultRegion(component));
 							hasContent = true;
 						}
 					}
 				}
 			}
+
+			if (this.isSelfRendered()) {
+				this.selfRenderContainer.clear();
+				for (const part of parts) this.selfRenderContainer.addChild(part);
+			} else {
+				[this.row.call, this.row.result] = parts;
+			}
 		} else {
-			this.contentText.setCustomBgFn(bgFn);
-			this.contentText.setPaddingX(this.outputPad);
 			this.contentText.setText(this.formatToolExecution());
+			this.row.call = this.contentTextRegion;
+			this.row.result = undefined;
 			hasContent = true;
 		}
 

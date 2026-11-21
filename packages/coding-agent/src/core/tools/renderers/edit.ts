@@ -6,8 +6,9 @@
  * definition, so the tool's public shape is unchanged.
  */
 
-import { Box, Container, Spacer, Text } from "@diffra-ai/tui";
+import { Box, Container, Text } from "@diffra-ai/tui";
 import { renderDiff } from "../../../modes/interactive/components/diff.ts";
+import { type ToolStatus, toolStatusMarker } from "../../../modes/interactive/components/tool-status.ts";
 import type { Theme } from "../../../modes/interactive/theme/theme.ts";
 import type { ToolDefinition } from "../../extensions/types.ts";
 import type { EditToolDetails } from "../edit.ts";
@@ -36,7 +37,7 @@ type EditCallRenderComponent = Box & {
 	settledError?: boolean;
 };
 function createEditCallRenderComponent(): EditCallRenderComponent {
-	return Object.assign(new Box(1, 1, (text: string) => text), {
+	return Object.assign(new Box(1, 0), {
 		preview: undefined as EditPreview | undefined,
 		previewArgsKey: undefined as string | undefined,
 		previewPending: false,
@@ -112,21 +113,13 @@ function formatEditResult(
 
 	return undefined;
 }
-function getEditHeaderBg(
-	preview: EditPreview | undefined,
-	settledError: boolean | undefined,
-	theme: Theme,
-): (text: string) => string {
-	if (preview) {
-		if ("error" in preview) {
-			return (text: string) => theme.bg("toolErrorBg", text);
-		}
-		return (text: string) => theme.bg("toolSuccessBg", text);
-	}
-	if (settledError) {
-		return (text: string) => theme.bg("toolErrorBg", text);
-	}
-	return (text: string) => theme.bg("toolPendingBg", text);
+/**
+ * The edit's status, from its diff preview as soon as there is one. Edit draws its own row so the dot is settled
+ * before the result arrives: a long diff pushes the title off screen, and changing it then forces a full redraw.
+ */
+function getEditStatus(preview: EditPreview | undefined, settledError: boolean | undefined): ToolStatus {
+	if (settledError || (preview && "error" in preview)) return "failed";
+	return preview ? "succeeded" : "running";
 }
 function buildEditCallComponent(
 	component: EditCallRenderComponent,
@@ -135,10 +128,10 @@ function buildEditCallComponent(
 	cwd: string,
 	outputPad: number,
 ): EditCallRenderComponent {
-	component.setBgFn(getEditHeaderBg(component.preview, component.settledError, theme));
 	component.setPaddingX(outputPad);
 	component.clear();
-	component.addChild(new Text(formatEditCall(args, theme, cwd), 0, 0));
+	const marker = toolStatusMarker(getEditStatus(component.preview, component.settledError));
+	component.addChild(new Text(`${marker} ${formatEditCall(args, theme, cwd)}`, 0, 0));
 
 	if (!component.preview) {
 		return component;
@@ -146,8 +139,8 @@ function buildEditCallComponent(
 
 	const body =
 		"error" in component.preview ? theme.fg("error", component.preview.error) : renderDiff(component.preview.diff);
-	component.addChild(new Spacer(1));
-	component.addChild(new Text(body, 0, 0));
+	// Under the title text, past the status dot, like the rows ToolExecutionComponent draws.
+	component.addChild(new Text(body, 2, 0));
 	return component;
 }
 function setEditPreview(
@@ -245,8 +238,7 @@ export const editRenderers: Pick<ToolDefinition<any, any>, "renderCall" | "rende
 		if (!output) {
 			return component;
 		}
-		component.addChild(new Spacer(1));
-		component.addChild(new Text(output, context.outputPad, 0));
+		component.addChild(new Text(`${theme.fg("dim", "  ⎿ ")}${output}`, context.outputPad, 0));
 		return component;
 	},
 };

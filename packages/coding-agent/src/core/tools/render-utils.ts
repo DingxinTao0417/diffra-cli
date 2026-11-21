@@ -140,8 +140,8 @@ export function startToolTimer(context: ToolRenderContext<ToolTimerState>): void
 
 /**
  * The row's timing line, from `renderResult`: `Elapsed 4.2s` while the result is partial, redrawn
- * every second, and `Took 4.2s` once it is final. Undefined when the row has no start time and no
- * recorded duration.
+ * every second, and `Took 4.2s` once it is final. Undefined when the row has no start time, and for a
+ * final result with a recorded duration, which the row shows after its title instead.
  */
 export function toolTimerText(context: ToolRenderContext<ToolTimerState>, isPartial: boolean): string | undefined {
 	const state = context.state;
@@ -155,9 +155,9 @@ export function toolTimerText(context: ToolRenderContext<ToolTimerState>, isPart
 			state.interval = undefined;
 		}
 	}
-	// A final result's recorded duration wins: it is monotonic and survives reloads. The renderer's own clock is the
-	// fallback for live progress and for results stored without one.
-	if (!isPartial && context.durationMs !== undefined) return `Took ${formatToolDuration(context.durationMs)}`;
+	// A final result's recorded duration wins: it is monotonic and survives reloads, and the row shows it after its
+	// title. The renderer's own clock is the fallback for live progress and for results stored without one.
+	if (!isPartial && context.durationMs !== undefined) return undefined;
 	if (state.startedAt === undefined) return undefined;
 	const endTime = state.endedAt ?? Date.now();
 	return `${isPartial ? "Elapsed" : "Took"} ${formatToolDuration(endTime - state.startedAt)}`;

@@ -4,6 +4,7 @@
  * Every token belongs to a color family (its hue) and has contrast rules: it must reach a contrast level
  * on the background and on the panels it is drawn on. Hue and saturation come from the terminal's palette
  * color for the family's ANSI slot, or from the family's own hue when the terminal reports no palette.
+ * Brand families (the accent, inline code) have no slot and always keep diffra's logo hues.
  * Lightness comes from the rules alone. Colors are built in OKHSL, whose saturation is relative to the
  * sRGB gamut, and fade toward gray near black and white. A palette color never gains OKLCH chroma when it
  * moves to another lightness, so pastel palettes stay pastel.
@@ -42,8 +43,8 @@ export const SYSTEM_THEME_NAME = "system";
 interface Family {
 	hue: number;
 	saturation: { min: number; max: number };
-	/** ANSI palette slot the family takes its hue and saturation from. */
-	slot: number;
+	/** ANSI palette slot the family takes its hue and saturation from. Brand families have none. */
+	slot?: number;
 }
 
 const FAMILIES = {
@@ -53,7 +54,12 @@ const FAMILIES = {
 	red: { hue: 20, saturation: { min: 0.1, max: 0.92 }, slot: 1 },
 	yellow: { hue: 82.36, saturation: { min: 0.5, max: 1 }, slot: 3 },
 	orange: { hue: 52, saturation: { min: 0.12, max: 0.85 }, slot: 3 },
-	violet: { hue: 295, saturation: { min: 0.2, max: 0.6 }, slot: 5 },
+	// The logo's violet (#a78bfa) and cyan (#4fe3ff) in every terminal, whatever its palette: palettes that put
+	// red in the magenta slot would otherwise turn the accent red.
+	brandViolet: { hue: 293.54, saturation: { min: 0.2, max: 0.87 } },
+	brandCyan: { hue: 212.89, saturation: { min: 0.1, max: 1 } },
+	/** The brand violet as a faint panel tint: text saturation would make panels loud. */
+	brandTint: { hue: 293.54, saturation: { min: 0.1, max: 0.4 } },
 	calamine: { hue: 202.43, saturation: { min: 0.1, max: 0.74 }, slot: 6 },
 	thinkingSlate: { hue: 231.49, saturation: { min: 0.08, max: 0.2 }, slot: 4 },
 	thinkingBlue: { hue: 231.49, saturation: { min: 0.2, max: 0.45 }, slot: 4 },
@@ -68,8 +74,8 @@ type FamilyName = keyof typeof FAMILIES;
 const TOKEN_FAMILIES: Record<ThemeToken, FamilyName> = {
 	selectedBg: "blue",
 	searchMatchBg: "orange",
-	userMessageBg: "blue",
-	customMessageBg: "violet",
+	userMessageBg: "neutral",
+	customMessageBg: "brandTint",
 	toolPendingBg: "neutral",
 	toolSuccessBg: "green",
 	toolErrorBg: "red",
@@ -96,12 +102,12 @@ const TOKEN_FAMILIES: Record<ThemeToken, FamilyName> = {
 	searchMatchText: "neutral",
 	borderMuted: "neutral",
 
-	accent: "violet",
-	borderAccent: "violet",
-	customMessageLabel: "violet",
-	mdCode: "violet",
-	mdListBullet: "violet",
-	syntaxType: "violet",
+	accent: "brandViolet",
+	borderAccent: "brandViolet",
+	customMessageLabel: "brandViolet",
+	mdCode: "brandCyan",
+	mdListBullet: "brandViolet",
+	syntaxType: "brandViolet",
 	border: "blue",
 	mdLink: "blue",
 	syntaxKeyword: "blue",
@@ -480,11 +486,12 @@ export function generateSystemThemeColors(input: SystemThemeInput): SystemThemeC
 	const paint = (token: ThemeToken, oklabL: number): RgbColor => {
 		const lightness = oklabToOkhslLightness(oklabL);
 		const family: Family = FAMILIES[TOKEN_FAMILIES[token]];
-		if (!palette) {
+		const slot = TOKEN_SLOTS[token] ?? family.slot;
+		if (!palette || slot === undefined) {
 			const { min, max } = family.saturation;
 			return okhslColor(family.hue, (min + (max - min) * bellWeight(lightness)) * saturation, lightness);
 		}
-		return anchored(palette[TOKEN_SLOTS[token] ?? family.slot], family, lightness, saturation);
+		return anchored(palette[slot], family, lightness, saturation);
 	};
 
 	/**
@@ -635,9 +642,20 @@ function withTextContrast(color: RgbColor, surfaces: RgbColor[], lighter: boolea
 }
 
 /**
+ * The dark and light themes' user message band and its text, as OKHSL hue, saturation, and lightness. Terminals that
+ * report nothing get it too: without a band, the user's messages read like replies. The text is fixed with it, so the
+ * band stays readable when the appearance is only a guess.
+ */
+const USER_MESSAGE_BAND: Record<ThemeAppearance, { background: OkhslChannels; text: OkhslChannels }> = {
+	dark: { background: { h: 260, s: 0.06, l: 0.2 }, text: { h: 234, s: 0.03, l: 0.89 } },
+	light: { background: { h: 260, s: 0.08, l: 0.94 }, text: { h: 225, s: 0.05, l: 0.27 } },
+};
+
+/**
  * Colors for terminals that reported nothing: the terminal renders ANSI indices 0-15 and the default
- * colors with its own theme, so they fit any background. Neutral tokens below body text are faint (SGR 2)
- * instead of bright black, which some themes make nearly invisible. Panels have no background.
+ * colors with its own theme, so they fit any background. Brand families have no index and take a fixed
+ * lightness for the appearance hint instead. Neutral tokens below body text are faint (SGR 2) instead of
+ * bright black, which some themes make nearly invisible. Panels have no background, except the user message band.
  */
 function indexedColors(saturation: number, appearance: ThemeAppearance | undefined): SystemThemeColors {
 	const colors = {} as Record<ThemeToken, string | number>;
@@ -648,8 +666,18 @@ function indexedColors(saturation: number, appearance: ThemeAppearance | undefin
 			continue;
 		}
 		const neutral = familyName === "neutral";
-		colors[token] = !neutral && saturation > 0 ? (TOKEN_SLOTS[token] ?? FAMILIES[familyName].slot) : "";
+		const family: Family = FAMILIES[familyName];
+		const slot = TOKEN_SLOTS[token] ?? family.slot;
+		colors[token] =
+			neutral || saturation === 0
+				? ""
+				: (slot ??
+					hexOf(okhslColor(family.hue, family.saturation.max * saturation, appearance === "light" ? 0.45 : 0.7)));
 		if (neutral && !FOREGROUND_TOKENS.includes(token as ThemeColor)) dim.push(token as ThemeColor);
 	}
+	// An unknown appearance is dark, as everywhere else the terminal reported nothing.
+	const band = USER_MESSAGE_BAND[appearance ?? "dark"];
+	colors.userMessageBg = hexOf(okhslColor(band.background.h, band.background.s * saturation, band.background.l));
+	colors.userMessageText = hexOf(okhslColor(band.text.h, band.text.s * saturation, band.text.l));
 	return { colors, dim, appearance };
 }

@@ -1,12 +1,14 @@
 import type { TuiMouseEvent } from "@diffra-ai/tui";
-import { visibleWidth } from "@diffra-ai/tui";
+import { foregroundAnsi, rgbColor, visibleWidth } from "@diffra-ai/tui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	DIFFRA_LOGO_HEIGHT,
 	DIFFRA_LOGO_LINES,
 	DIFFRA_LOGO_SWEEP_MS,
 	DIFFRA_LOGO_WIDTH,
+	diffraBlueVioletText,
 	diffraBrandText,
+	diffraGradientText,
 	diffraLogoLines,
 	diffraLogoPixel,
 	diffraWordmark,
@@ -71,6 +73,24 @@ describe("diffra logo", () => {
 		expect(plain(text)).toBe("v1.2.3");
 		expect(text.endsWith("\x1b[39m")).toBe(true);
 		expect(text).not.toBe(theme.fg("accent", "v1.2.3"));
+	});
+
+	it("colors gradient text cyan to pink, with darker stops on light backgrounds", () => {
+		const color = (r: number, g: number, b: number) => foregroundAnsi(rgbColor(r, g, b), theme.getColorMode());
+		const text = diffraGradientText("What's New");
+		expect(plain(text)).toBe("What's New");
+		expect(text.startsWith(`${color(79, 227, 255)}W`)).toBe(true);
+		expect(text.endsWith(`${color(255, 111, 181)}w\x1b[39m`)).toBe(true);
+		initTheme("light");
+		expect(diffraGradientText("What's New").startsWith(`${color(8, 145, 178)}W`)).toBe(true);
+	});
+
+	it("runs rules from cyan to violet", () => {
+		const color = (r: number, g: number, b: number) => foregroundAnsi(rgbColor(r, g, b), theme.getColorMode());
+		const rule = diffraBlueVioletText("───");
+		expect(plain(rule)).toBe("───");
+		expect(rule.startsWith(`${color(79, 227, 255)}─`)).toBe(true);
+		expect(rule.endsWith(`${color(167, 139, 250)}─\x1b[39m`)).toBe(true);
 	});
 });
 

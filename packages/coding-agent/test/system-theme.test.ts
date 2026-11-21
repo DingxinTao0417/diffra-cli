@@ -94,13 +94,32 @@ describe("generateSystemThemeColors", () => {
 		};
 		const chroma = ({ r, g, b }: RgbColor) => colorToOklch(rgbColor(r, g, b)).c;
 		const pink = frappe.palette![5];
-		const accent = resolved(frappe, "accent");
-		// The accent is darker than the pink, but must not gain chroma (it was 2x before the cap).
-		expect(lightness(accent)).toBeLessThan(lightness(pink) - 0.05);
-		expect(chroma(accent)).toBeLessThanOrEqual(chroma(pink) * 1.03);
+		const number = resolved(frappe, "syntaxNumber");
+		// Syntax numbers take the pink slot. They are darker than the pink, but must not gain chroma (2x before the cap).
+		expect(lightness(number)).toBeLessThan(lightness(pink) - 0.05);
+		expect(chroma(number)).toBeLessThanOrEqual(chroma(pink) * 1.03);
 		for (const panel of ["userMessageBg", "customMessageBg"] as const) {
 			expect(chroma(resolved(frappe, panel)), panel).toBeLessThanOrEqual(0.1);
 		}
+	});
+
+	it("keeps the accent and inline code on the logo hues whatever the palette", () => {
+		const hue = ({ r, g, b }: RgbColor) => colorToOklch(rgbColor(r, g, b)).h;
+		const hueDistance = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+		// A palette with red in the magenta slot used to turn the accent red.
+		const redMagenta: SystemThemeInput = {
+			...DRACULA,
+			palette: DRACULA.palette!.map((color, index) => (index === 5 ? rgb("#e74856") : color)),
+		};
+		for (const [name, input] of Object.entries({ ...TERMINALS, redMagenta })) {
+			if (name === "midGray") continue;
+			for (const token of ["accent", "mdListBullet", "customMessageLabel"] as const) {
+				expect(hueDistance(hue(resolved(input, token)), hue(rgb("#a78bfa"))), `${name} ${token}`).toBeLessThan(8);
+			}
+			expect(hueDistance(hue(resolved(input, "mdCode")), hue(rgb("#4fe3ff"))), `${name} mdCode`).toBeLessThan(8);
+		}
+		const indexed = generateSystemThemeColors({ appearanceHint: "dark" }).colors;
+		expect(hueDistance(hue(rgb(indexed.accent as string)), hue(rgb("#a78bfa")))).toBeLessThan(8);
 	});
 
 	it("renders grayscale at zero saturation", () => {
@@ -111,9 +130,30 @@ describe("generateSystemThemeColors", () => {
 	it("falls back to palette indices and faint text without a background", () => {
 		const { colors, dim, appearance } = generateSystemThemeColors({ appearanceHint: "light" });
 		expect(appearance).toBe("light");
-		expect([colors.error, colors.text, colors.userMessageBg]).toEqual([1, "", ""]);
+		expect([colors.error, colors.text, colors.toolSuccessBg]).toEqual([1, "", ""]);
 		expect(dim).toContain("muted");
 		expect(generateSystemThemeColors({ saturation: 0 }).colors.error).toBe("");
+	});
+
+	it("keeps the user message band of the dark and light themes without a background", () => {
+		for (const appearance of ["dark", "light"] as const) {
+			setTerminalColors({});
+			const builtIn = getThemeByName(appearance)!.colors;
+			const { colors } = generateSystemThemeColors({ appearanceHint: appearance });
+			for (const token of ["userMessageBg", "userMessageText"] as const) {
+				const expected = colorToRgb(builtIn[token]);
+				const actual = rgb(colors[token] as string);
+				for (const channel of ["r", "g", "b"] as const) {
+					expect(Math.abs(actual[channel] - expected[channel]), `${appearance} ${token}`).toBeLessThanOrEqual(1);
+				}
+			}
+		}
+		// A band the reader cannot place is dark, with light text on it.
+		const unknown = generateSystemThemeColors({}).colors;
+		expect(lightness(rgb(unknown.userMessageBg as string))).toBeLessThan(0.4);
+		expect(
+			wcagContrast(rgb(unknown.userMessageText as string), rgb(unknown.userMessageBg as string)),
+		).toBeGreaterThan(7);
 	});
 });
 

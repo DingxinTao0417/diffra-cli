@@ -524,6 +524,14 @@ export class Editor implements Component, Focusable {
 		return this.borderColor(border);
 	}
 
+	/**
+	 * One visible content line, `width` columns wide, with the padding as plain spaces at both ends. `row` counts
+	 * visible lines from 0. Subclasses can draw into the padding, for example side borders.
+	 */
+	protected renderContentLine(line: string, _width: number, _row: number): string {
+		return line;
+	}
+
 	render(width: number): string[] {
 		const maxPadding = Math.max(0, Math.floor((width - 1) / 2));
 		const paddingX = Math.min(this.paddingX, maxPadding);
@@ -575,7 +583,7 @@ export class Editor implements Component, Focusable {
 		// autocomplete (e.g. slash-command menu) is visible.
 		const emitCursorMarker = this.focused;
 
-		for (const layoutLine of visibleLines) {
+		for (const [row, layoutLine] of visibleLines.entries()) {
 			let displayText = layoutLine.text;
 			let lineVisibleWidth = visibleWidth(layoutLine.text);
 			let cursorInPadding = false;
@@ -613,8 +621,7 @@ export class Editor implements Component, Focusable {
 			const padding = " ".repeat(Math.max(0, contentWidth - lineVisibleWidth));
 			const lineRightPadding = cursorInPadding ? rightPadding.slice(1) : rightPadding;
 
-			// Render the line (no side borders, just horizontal lines above and below)
-			result.push(`${leftPadding}${displayText}${padding}${lineRightPadding}`);
+			result.push(this.renderContentLine(`${leftPadding}${displayText}${padding}${lineRightPadding}`, width, row));
 		}
 
 		// Render bottom border (with scroll indicator if more content below)

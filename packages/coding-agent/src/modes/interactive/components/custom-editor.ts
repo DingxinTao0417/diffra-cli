@@ -1,11 +1,25 @@
-import { Editor, type EditorOptions, type EditorTheme, type TUI, visibleWidth } from "@diffra-ai/tui";
+import { Editor, type EditorOptions, type EditorTheme, type TUI, truncateToWidth, visibleWidth } from "@diffra-ai/tui";
 import type { AppKeybinding, KeybindingsManager } from "../../../core/keybindings.ts";
+import { diffraBrandText, diffraGradientText } from "./diffra-logo.ts";
 import type { StatusIndicator } from "./status-indicator.ts";
 
 export type CustomEditorOptions = EditorOptions & {
 	/** Render working, compaction, summarization, and retry status in the editor's top border. */
 	embedWorkingStatus?: boolean;
+	/** Draw the input as a rounded box: the diffra name or the working status on top, a ❯ prompt, a bottom label. */
+	framed?: boolean;
 };
+
+/** A label in a top border, with a shorter form for when the full one does not fit. */
+interface BorderLabel {
+	full(maxWidth: number): string;
+	compact(maxWidth: number): string;
+}
+
+/** Columns the frame takes on each side: "│ ❯ " on the left, "   │" on the right. */
+const FRAME_PADDING = 4;
+/** Narrower terminals get the plain rules: the frame and the prompt would crowd out the text. */
+const MIN_FRAMED_WIDTH = 20;
 
 /**
  * Custom editor that handles app-level keybindings for coding-agent.
@@ -13,6 +27,8 @@ export type CustomEditorOptions = EditorOptions & {
 export class CustomEditor extends Editor {
 	private keybindings: KeybindingsManager;
 	private workingStatusIndicator: StatusIndicator | undefined;
+	private bottomLabel: (() => string) | undefined;
+	private readonly framePadding: number;
 	public readonly embedWorkingStatus: boolean;
 	public actionHandlers: Map<AppKeybinding, () => void> = new Map();
 
@@ -24,8 +40,10 @@ export class CustomEditor extends Editor {
 	public onExtensionShortcut?: (data: string) => boolean;
 
 	constructor(tui: TUI, theme: EditorTheme, keybindings: KeybindingsManager, options?: CustomEditorOptions) {
-		super(tui, theme, options);
+		const framePadding = options?.framed ? FRAME_PADDING : 0;
+		super(tui, theme, { ...options, paddingX: (options?.paddingX ?? 0) + framePadding });
 		this.keybindings = keybindings;
+		this.framePadding = framePadding;
 		this.embedWorkingStatus = options?.embedWorkingStatus ?? false;
 	}
 
@@ -33,48 +51,112 @@ export class CustomEditor extends Editor {
 		this.workingStatusIndicator = indicator;
 	}
 
-	protected override renderTopBorder(width: number, hiddenLineCount: number): string {
-		if (!this.embedWorkingStatus || !this.workingStatusIndicator || width <= 0) {
-			return super.renderTopBorder(width, hiddenLineCount);
-		}
+	/** Set the text shown at the right of a framed editor's bottom border, read on every render. */
+	setBottomLabel(label: () => string): void {
+		this.bottomLabel = label;
+	}
 
-		let status = this.workingStatusIndicator.renderInBorder(Math.max(1, width - 5));
-		let statusWidth = visibleWidth(status);
-		if (statusWidth === 0) return super.renderTopBorder(width, hiddenLineCount);
+	/** Whether the editor draws its frame, and with it the bottom label, at this width. */
+	isFramed(width: number): boolean {
+		return this.framePadding > 0 && width >= MIN_FRAMED_WIDTH;
+	}
+
+	/** The padding inside the frame, as configured: the frame's own columns are not part of it. */
+	override getPaddingX(): number {
+		return super.getPaddingX() - this.framePadding;
+	}
+
+	override setPaddingX(padding: number): void {
+		super.setPaddingX(padding + this.framePadding);
+	}
+
+	protected override renderTopBorder(width: number, hiddenLineCount: number): string {
+		const indicator = this.embedWorkingStatus ? this.workingStatusIndicator : undefined;
+		if (!this.isFramed(width)) {
+			const status: BorderLabel | undefined = indicator && {
+				full: (maxWidth) => indicator.renderInBorder(maxWidth),
+				compact: (maxWidth) => indicator.renderSpinnerInBorder(maxWidth),
+			};
+			return this.renderTopRule(width, hiddenLineCount, "── ", status);
+		}
+		// The working status takes the name's place while it runs.
+		const label: BorderLabel = {
+			full: (maxWidth) => indicator?.renderInBorder(maxWidth) || diffraGradientText("diffra"),
+			compact: (maxWidth) => indicator?.renderSpinnerInBorder(maxWidth) ?? "",
+		};
+		return `${this.borderColor("╭")}${this.renderTopRule(width - 2, hiddenLineCount, "─ ", label)}${this.borderColor("╮")}`;
+	}
+
+	/**
+	 * A top rule with `label` after `lead` and the scroll indicator centered. The label gives way to its compact form
+	 * when both do not fit.
+	 */
+	private renderTopRule(width: number, hiddenLineCount: number, lead: string, label: BorderLabel | undefined): string {
+		if (!label || width <= 0) return super.renderTopBorder(width, hiddenLineCount);
+
+		const leadWidth = visibleWidth(lead);
+		let text = label.full(Math.max(1, width - leadWidth - 2));
+		let textWidth = visibleWidth(text);
+		if (textWidth === 0) return super.renderTopBorder(width, hiddenLineCount);
 
 		const overflowLabel = hiddenLineCount > 0 ? ` ↑ ${hiddenLineCount} more ` : undefined;
 		const overflowLabelWidth = overflowLabel ? visibleWidth(overflowLabel) : 0;
 		const overflowStart = Math.floor((width - overflowLabelWidth) / 2);
 		const canFitOverflow = () =>
-			overflowLabel !== undefined && overflowLabelWidth + 2 <= width && overflowStart - (3 + statusWidth + 1) >= 1;
+			overflowLabel !== undefined &&
+			overflowLabelWidth + 2 <= width &&
+			overflowStart - (leadWidth + textWidth + 1) >= 1;
 
 		if (overflowLabel && !canFitOverflow()) {
-			status = this.workingStatusIndicator.renderSpinnerInBorder(width);
-			statusWidth = visibleWidth(status);
+			text = label.compact(width);
+			textWidth = visibleWidth(text);
 		}
 
 		if (canFitOverflow()) {
-			const leftBlockWidth = 3 + statusWidth + 1;
+			const leftBlockWidth = leadWidth + textWidth + 1;
 			return (
-				this.borderColor("── ") +
-				status +
+				this.borderColor(lead) +
+				text +
 				this.borderColor(
 					` ${"─".repeat(overflowStart - leftBlockWidth)}${overflowLabel}${"─".repeat(width - overflowStart - overflowLabelWidth)}`,
 				)
 			);
 		}
 
-		if (width >= statusWidth + 5) {
-			return this.borderColor("── ") + status + this.borderColor(` ${"─".repeat(width - statusWidth - 4)}`);
+		if (width >= leadWidth + textWidth + 2) {
+			return this.borderColor(lead) + text + this.borderColor(` ${"─".repeat(width - leadWidth - textWidth - 1)}`);
 		}
 
-		status = this.workingStatusIndicator.renderSpinnerInBorder(width);
-		statusWidth = visibleWidth(status);
-		const prefixWidth = Math.min(3, Math.max(0, width - statusWidth));
+		text = label.compact(width);
+		textWidth = visibleWidth(text);
+		const prefixWidth = Math.min(leadWidth, Math.max(0, width - textWidth));
 		return (
 			this.borderColor("─".repeat(prefixWidth)) +
-			status +
-			this.borderColor("─".repeat(Math.max(0, width - prefixWidth - statusWidth)))
+			text +
+			this.borderColor("─".repeat(Math.max(0, width - prefixWidth - textWidth)))
+		);
+	}
+
+	protected override renderContentLine(line: string, width: number, row: number): string {
+		if (!this.isFramed(width)) return line;
+		const prompt = row === 0 ? diffraBrandText("❯") : " ";
+		// The padding arrives as plain spaces, so the frame can take the first four columns and the last.
+		return `${this.borderColor("│")} ${prompt} ${line.slice(FRAME_PADDING, -1)}${this.borderColor("│")}`;
+	}
+
+	protected override renderBottomBorder(width: number, hiddenLineCount: number): string {
+		if (!this.isFramed(width)) return super.renderBottomBorder(width, hiddenLineCount);
+		const innerWidth = width - 2;
+		// The label sits at the right as " label ─" and is cut before it can crowd out the scroll indicator.
+		const reserved = (hiddenLineCount > 0 ? visibleWidth(` ↓ ${hiddenLineCount} more `) : 0) + 4;
+		const maxLabelWidth = innerWidth - reserved - 3;
+		const label = maxLabelWidth >= 6 ? truncateToWidth(this.bottomLabel?.() ?? "", maxLabelWidth, "…") : "";
+		const tail = label ? ` ${label} ${this.borderColor("─")}` : "";
+		return (
+			this.borderColor("╰") +
+			super.renderBottomBorder(innerWidth - visibleWidth(tail), hiddenLineCount) +
+			tail +
+			this.borderColor("╯")
 		);
 	}
 

@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The input box is a rounded frame with a `❯` prompt and the diffra name on top. The model, thinking level, and context usage moved into its bottom border, and the footer fits on one line while it shows. Extension editors and terminals narrower than 20 columns keep the previous layout.
+- The system theme keeps the accent, list bullets, custom message labels, and inline code on the logo's violet and cyan instead of the terminal palette's magenta slot, which some palettes make red.
+- What's New and Extension Updates use the logo gradient for their title and rules, and the rules of selectors and dialogs run from the logo's cyan to violet.
+- Your messages show in a graphite band, instead of blue, with a cyan-to-violet edge and the input box's `❯` prompt. Terminals that do not report their colors now get the dark or light theme's message band instead of none, so your messages no longer read like replies.
+- Tool calls are rows instead of colored panels: a status dot (violet while running, green or red once finished) before the title, the duration after it, and the result hanging under `⎿`. Bash and codemode show `Took` only for results stored without a duration. Tools with `renderShell: "self"` still draw their own shell; the edit tool draws a matching row.
+
 ## [0.1.1] - 2026-11-20
 
 ### Changed

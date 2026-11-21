@@ -127,7 +127,9 @@ describe("codemode renderer", () => {
 		expect(text()).toContain("Elapsed 3.0s");
 
 		component.updateResult({ content: [], details: { calls: [] }, isError: false, durationMs: 5_100 }, false);
-		expect(text()).toContain("Took 5.1s");
+		// The recorded total follows the row's title.
+		expect(text().split("\n")[1]).toMatch(/codemode {2}5\.1s$/);
 		expect(text()).not.toContain("Elapsed");
+		expect(text()).not.toContain("Took");
 	});
 });

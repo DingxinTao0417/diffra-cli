@@ -1,6 +1,8 @@
+import { visibleWidth } from "@diffra-ai/tui";
 import { describe, expect, test } from "vitest";
+import { diffraBlueVioletAt, diffraBrandText } from "../src/modes/interactive/components/diffra-logo.ts";
 import { UserMessageComponent } from "../src/modes/interactive/components/user-message.ts";
-import { initTheme } from "../src/modes/interactive/theme/theme.ts";
+import { initTheme, theme } from "../src/modes/interactive/theme/theme.ts";
 import { stripAnsi } from "../src/utils/ansi.ts";
 
 const OSC133_ZONE_START = "\x1b]133;A\x07";
@@ -24,6 +26,25 @@ describe("UserMessageComponent", () => {
 		expect(lines[2].endsWith(BG_RESET)).toBe(true);
 	});
 
+	test("draws a full-width band with a gradient edge and the input box's prompt before the first line", () => {
+		initTheme("dark");
+		const background = theme.getBgAnsi("userMessageBg");
+
+		const component = new UserMessageComponent("first line\nsecond line");
+		const lines = component.render(30);
+
+		expect(lines.map((line) => visibleWidth(line))).toEqual([30, 30, 30, 30]);
+		expect(stripAnsi(lines[1]!)).toBe(`▎ ❯ first line${" ".repeat(16)}`);
+		expect(stripAnsi(lines[2]!)).toBe(`▎   second line${" ".repeat(15)}`);
+		expect(lines[1]!.startsWith(background)).toBe(true);
+		expect(lines[1]).toContain(diffraBrandText("❯"));
+		// The edge runs from cyan on the first row to violet on the last.
+		expect(lines[0]).toContain(diffraBlueVioletAt("▎", 0));
+		expect(lines[3]).toContain(diffraBlueVioletAt("▎", 1));
+		component.setOutputPad(0);
+		expect(stripAnsi(component.render(30)[1]!).startsWith("▎❯ first line")).toBe(true);
+	});
+
 	// #9549: container output is reused across frames, so markers must not be added to it in place.
 	test("adds OSC 133 zone markers once across repeated renders", () => {
 		initTheme("dark");
@@ -43,7 +64,8 @@ describe("UserMessageComponent", () => {
 		const component = new UserMessageComponent("The input is $x^2$.", undefined, 1, [
 			(markdown, context) => {
 				calls.push("formula");
-				expect(context).toEqual({ messageType: "user", isStreaming: false, availableWidth: 78 });
+				// The band's edge, side columns, and ❯ prompt take 5 of the 80 columns.
+				expect(context).toEqual({ messageType: "user", isStreaming: false, availableWidth: 75 });
 				return markdown.replace("$x^2$", "x²");
 			},
 			(markdown) => {

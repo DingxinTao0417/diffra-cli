@@ -4514,3 +4514,26 @@ describe("Editor component", () => {
 		});
 	});
 });
+
+describe("Editor content lines", () => {
+	it("passes each visible line with its padding and row to renderContentLine", () => {
+		const rows: number[] = [];
+		class SideBorderEditor extends Editor {
+			protected override renderContentLine(line: string, width: number, row: number): string {
+				rows.push(row);
+				assert.strictEqual(visibleWidth(line), width);
+				assert.ok(line.startsWith("  ") && line.endsWith(" "));
+				return `|${line.slice(1, -1)}|`;
+			}
+		}
+		const editor = new SideBorderEditor(createTestTUI(), defaultEditorTheme, { paddingX: 2 });
+		editor.setText("one\ntwo");
+
+		const lines = editor.render(20);
+
+		assert.deepStrictEqual(rows, [0, 1]);
+		assert.strictEqual(stripVTControlCharacters(lines[1]!), "| one              |");
+		assert.ok(stripVTControlCharacters(lines[2]!).startsWith("| two"));
+		assert.ok(lines.every((line) => visibleWidth(line) === 20));
+	});
+});

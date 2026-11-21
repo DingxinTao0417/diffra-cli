@@ -87,7 +87,8 @@ describe("outputPad", () => {
 	test.each(components)("$name renders at outputPad 0 and 1", ({ create }) => {
 		const component = create(0);
 		const lines = renderLines(component);
-		expect(lines.filter((line) => line.startsWith(" "))).toEqual([]);
+		// Nothing pads at 0: the content starts at the left edge. Tool results hang under their title on purpose.
+		expect(Math.min(...lines.map((line) => line.length - line.trimStart().length))).toBe(0);
 		component.setOutputPad(1);
 		expect(renderLines(component)).toEqual(lines.map((line) => ` ${line}`));
 	});

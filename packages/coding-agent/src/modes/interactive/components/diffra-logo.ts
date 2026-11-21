@@ -49,6 +49,8 @@ export const DIFFRA_LOGO_SWEEP_MS = 1200;
  * through violet to pink, over a deep indigo shadow.
  */
 const GRADIENT = [rgbColor(79, 227, 255), rgbColor(167, 139, 250), rgbColor(255, 111, 181)];
+/** The gradient for text and rules on light backgrounds, where the logo's pastel cyan is unreadable. */
+const LIGHT_GRADIENT = [rgbColor(8, 145, 178), rgbColor(124, 58, 237), rgbColor(219, 39, 119)];
 const SHADOW = rgbColor(59, 47, 122);
 const WHITE = rgbColor(255, 255, 255);
 /** Largest diagonal position (column + 2 * row) of a face pixel. */
@@ -56,10 +58,10 @@ const DIAGONAL_SPAN = FACE_WIDTH - 1 + (GLYPH_ROWS - 1) * 2;
 /** Half width of the sweep highlight, in diagonal positions. */
 const SWEEP_BAND = 6;
 
-function gradientAt(position: number): Color {
-	const scaled = Math.min(Math.max(position, 0), 1) * (GRADIENT.length - 1);
-	const index = Math.min(Math.floor(scaled), GRADIENT.length - 2);
-	return mixColors(GRADIENT[index]!, GRADIENT[index + 1]!, scaled - index, "srgb");
+function gradientAt(position: number, stops: readonly Color[] = GRADIENT): Color {
+	const scaled = Math.min(Math.max(position, 0), 1) * (stops.length - 1);
+	const index = Math.min(Math.floor(scaled), stops.length - 2);
+	return mixColors(stops[index]!, stops[index + 1]!, scaled - index, "srgb");
 }
 
 /**
@@ -111,6 +113,37 @@ export function supportsDiffraLogo(): boolean {
  */
 export function diffraBrandText(text: string): string {
 	return `${foregroundAnsi(GRADIENT[1]!, theme.getColorMode())}${text}\x1b[39m`;
+}
+
+/** `text` with its characters running through the whole logo gradient: cyan, violet, pink. */
+export function diffraGradientText(text: string): string {
+	return paintGradient(text, 1);
+}
+
+/** `text` running through the cyan-to-violet half of the logo gradient, for rules and borders. */
+export function diffraBlueVioletText(text: string): string {
+	return paintGradient(text, 0.5);
+}
+
+/** `text` in one color of the cyan-to-violet half of the logo gradient: `position` 0 is cyan and 1 violet. */
+export function diffraBlueVioletAt(text: string, position: number): string {
+	return `${foregroundAnsi(gradientAt(position * 0.5, textStops()), theme.getColorMode())}${text}\x1b[39m`;
+}
+
+/** Each character of `text` along the gradient from its start to `end` (0-1), in the stops for the background. */
+function paintGradient(text: string, end: number): string {
+	const mode = theme.getColorMode();
+	const stops = textStops();
+	const characters = [...text];
+	const last = Math.max(1, characters.length - 1);
+	const painted = characters.map(
+		(character, index) => `${foregroundAnsi(gradientAt((index / last) * end, stops), mode)}${character}`,
+	);
+	return `${painted.join("")}\x1b[39m`;
+}
+
+function textStops(): readonly Color[] {
+	return theme.appearance === "light" ? LIGHT_GRADIENT : GRADIENT;
 }
 
 /** Text fallback for the logo: bold "DIFFRA" with each letter in the logo gradient. */

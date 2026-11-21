@@ -1,8 +1,8 @@
 import type { Component } from "@diffra-ai/tui";
-import { theme } from "../theme/theme.ts";
+import { diffraBlueVioletText } from "./diffra-logo.ts";
 
 /**
- * Dynamic border component that adjusts to viewport width.
+ * Dynamic border component that adjusts to viewport width. By default it runs from the brand cyan to violet.
  *
  * Note: When used from extensions loaded via jiti, the global `theme` may be undefined
  * because jiti creates a separate module cache. Always pass an explicit color
@@ -11,7 +11,7 @@ import { theme } from "../theme/theme.ts";
 export class DynamicBorder implements Component {
 	private color: (str: string) => string;
 
-	constructor(color: (str: string) => string = (str) => theme.fg("border", str)) {
+	constructor(color: (str: string) => string = diffraBlueVioletText) {
 		this.color = color;
 	}
 

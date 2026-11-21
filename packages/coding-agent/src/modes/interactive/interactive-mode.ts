@@ -156,6 +156,7 @@ import {
 	DIFFRA_LOGO_SWEEP_MS,
 	DIFFRA_LOGO_WIDTH,
 	diffraBrandText,
+	diffraGradientText,
 	diffraLogoLines,
 	diffraWordmark,
 	supportsDiffraLogo,
@@ -843,6 +844,7 @@ export class InteractiveMode {
 			paddingX: editorPaddingX,
 			autocompleteMaxVisible,
 			embedWorkingStatus: true,
+			framed: true,
 		});
 		this.editor = this.defaultEditor;
 		this.editorContainer = new Container();
@@ -850,6 +852,15 @@ export class InteractiveMode {
 		this.footerDataProvider = new FooterDataProvider(this.sessionManager.getCwd());
 		this.footer = new FooterComponent(this.session, this.footerDataProvider);
 		this.footer.setAutoCompactEnabled(this.session.autoCompactionEnabled);
+		// The framed editor shows the model and context usage in its bottom border while it is on screen;
+		// extension editors and dialogs leave them to the footer.
+		this.defaultEditor.setBottomLabel(() => this.footer.renderEditorLabel());
+		this.footer.setModelInEditor(
+			(width) =>
+				this.editor === this.defaultEditor &&
+				this.editorContainer.children.includes(this.defaultEditor) &&
+				this.defaultEditor.isFramed(width),
+		);
 		this.footerContainer = new Container();
 		this.footerContainer.addChild(this.footer);
 
@@ -1047,7 +1058,7 @@ export class InteractiveMode {
 		if (this.chatContainer.children.length > 0) {
 			this.chatContainer.addChild(new Spacer(1));
 		}
-		this.chatContainer.addChild(new DynamicBorder());
+		this.chatContainer.addChild(new DynamicBorder(diffraGradientText));
 		if (this.changelogMarkdown) {
 			if (this.settingsManager.getCollapseChangelog()) {
 				const versionMatch = this.changelogMarkdown.match(/##\s+\[?(\d+\.\d+\.\d+)\]?/);
@@ -1055,7 +1066,7 @@ export class InteractiveMode {
 				const condensedText = `Updated to v${latestVersion}. Use ${theme.bold("/changelog")} to view full changelog.`;
 				this.chatContainer.addChild(new Text(condensedText, 1, 0));
 			} else {
-				this.chatContainer.addChild(new ThemedText(() => theme.bold(theme.fg("accent", "What's New")), 1, 0));
+				this.chatContainer.addChild(new ThemedText(() => theme.bold(diffraGradientText("What's New")), 1, 0));
 				this.chatContainer.addChild(new Spacer(1));
 				this.chatContainer.addChild(this.createChangelogMarkdown(this.changelogMarkdown.trim(), 1, 0));
 				this.chatContainer.addChild(new Spacer(1));
@@ -1072,7 +1083,7 @@ export class InteractiveMode {
 				this.chatContainer.addChild(new Text(condensedText, 1, 0));
 			} else {
 				this.chatContainer.addChild(
-					new ThemedText(() => theme.bold(theme.fg("accent", "Extension Updates")), 1, 0),
+					new ThemedText(() => theme.bold(diffraGradientText("Extension Updates")), 1, 0),
 				);
 				this.chatContainer.addChild(new Spacer(1));
 				const markdown = this.extensionChangelogUpdates.map((update) => update.markdown).join("\n\n");
@@ -1080,7 +1091,7 @@ export class InteractiveMode {
 				this.chatContainer.addChild(new Spacer(1));
 			}
 		}
-		this.chatContainer.addChild(new DynamicBorder());
+		this.chatContainer.addChild(new DynamicBorder(diffraGradientText));
 	}
 
 	private mountInteractiveTui(tui: TuiMainScreen | TuiAltScreen, components: readonly Component[]): void {
@@ -7098,11 +7109,11 @@ export class InteractiveMode {
 				: "No changelog entries found.";
 
 		this.chatContainer.addChild(new Spacer(1));
-		this.chatContainer.addChild(new DynamicBorder());
-		this.chatContainer.addChild(new ThemedText(() => theme.bold(theme.fg("accent", "What's New")), 1, 0));
+		this.chatContainer.addChild(new DynamicBorder(diffraGradientText));
+		this.chatContainer.addChild(new ThemedText(() => theme.bold(diffraGradientText("What's New")), 1, 0));
 		this.chatContainer.addChild(new Spacer(1));
 		this.chatContainer.addChild(this.createChangelogMarkdown(changelogMarkdown, 1, 1));
-		this.chatContainer.addChild(new DynamicBorder());
+		this.chatContainer.addChild(new DynamicBorder(diffraGradientText));
 		this.ui.requestRender();
 	}
 

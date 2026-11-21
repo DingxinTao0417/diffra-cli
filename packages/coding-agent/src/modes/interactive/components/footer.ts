@@ -55,6 +55,12 @@ interface SessionStats {
 	contextUsage: ContextUsage | undefined;
 }
 
+/** Context usage as shown, and how close it is to the window: normal, past 70%, or past 90%. */
+interface ContextText {
+	text: string;
+	level: "normal" | "warning" | "error";
+}
+
 /**
  * Footer component that shows pwd, token stats, and context usage.
  * Computes token/context stats from session, gets git branch and extension statuses from provider.
@@ -64,6 +70,7 @@ export class FooterComponent implements Component {
 	private session: AgentSession;
 	private footerData: ReadonlyFooterDataProvider;
 	private sessionStats?: SessionStats;
+	private modelInEditor: ((width: number) => boolean) | undefined;
 
 	constructor(session: AgentSession, footerData: ReadonlyFooterDataProvider) {
 		this.session = session;
@@ -76,6 +83,21 @@ export class FooterComponent implements Component {
 
 	setAutoCompactEnabled(enabled: boolean): void {
 		this.autoCompactEnabled = enabled;
+	}
+
+	/**
+	 * Leave the model and context usage to the editor's bottom border at the widths where `shownAt` says the editor
+	 * draws {@link renderEditorLabel}. The footer then fits on one line.
+	 */
+	setModelInEditor(shownAt: (width: number) => boolean): void {
+		this.modelInEditor = shownAt;
+	}
+
+	/** The model, thinking level, and context usage, for the editor's bottom border. */
+	renderEditorLabel(): string {
+		const context = this.getContextText();
+		const contextText = context.level === "normal" ? theme.fg("dim", context.text) : this.styleContext(context);
+		return `${theme.fg("dim", `${this.getModelText()} · `)}${contextText}`;
 	}
 
 	/**
@@ -154,12 +176,46 @@ export class FooterComponent implements Component {
 		return this.sessionStats;
 	}
 
-	render(width: number): string[] {
+	/** The model with its thinking level, and where a virtual model routed the latest response. */
+	private getModelText(): string {
 		const state = this.session.state;
-		const { usageTotals, latestCacheHitRate, contextUsage } = this.getSessionStats();
-		const contextWindow = contextUsage?.contextWindow ?? state.model?.contextWindow ?? 0;
+		const modelName = state.model?.id || "no-model";
+		let text = modelName;
+		if (state.model?.reasoning) {
+			const thinkingLevel = state.thinkingLevel || "off";
+			text = thinkingLevel === "off" ? `${modelName} • thinking off` : `${modelName} • ${thinkingLevel}`;
+		}
+		// A virtual model routes each request; show where the latest response went.
+		const routed = this.session.routedModel;
+		if (routed) {
+			const level = routed.thinkingLevel ? ` • ${routed.thinkingLevel}` : "";
+			text += ` → ${routed.model.id}${level}`;
+		}
+		return text;
+	}
+
+	private getContextText(): ContextText {
+		const { contextUsage } = this.getSessionStats();
+		const contextWindow = contextUsage?.contextWindow ?? this.session.state.model?.contextWindow ?? 0;
 		const contextPercentValue = contextUsage?.percent ?? 0;
 		const contextPercent = contextUsage?.percent !== null ? contextPercentValue.toFixed(1) : "?";
+		const autoIndicator = this.autoCompactEnabled ? " (auto)" : "";
+		const text =
+			contextPercent === "?"
+				? `?/${formatTokens(contextWindow)}${autoIndicator}`
+				: `${contextPercent}%/${formatTokens(contextWindow)}${autoIndicator}`;
+		const level = contextPercentValue > 90 ? "error" : contextPercentValue > 70 ? "warning" : "normal";
+		return { text, level };
+	}
+
+	private styleContext({ text, level }: ContextText): string {
+		return level === "normal" ? text : theme.fg(level, text);
+	}
+
+	render(width: number): string[] {
+		const state = this.session.state;
+		const { usageTotals, latestCacheHitRate } = this.getSessionStats();
+		const modelInEditor = this.modelInEditor?.(width) ?? false;
 
 		// Replace home directory with ~
 		let pwd = formatCwdForFooter(this.session.sessionManager.getCwd(), process.env.HOME || process.env.USERPROFILE);
@@ -196,29 +252,47 @@ export class FooterComponent implements Component {
 		}
 
 		// Colorize context percentage based on usage
-		let contextPercentStr: string;
-		const autoIndicator = this.autoCompactEnabled ? " (auto)" : "";
-		const contextPercentDisplay =
-			contextPercent === "?"
-				? `?/${formatTokens(contextWindow)}${autoIndicator}`
-				: `${contextPercent}%/${formatTokens(contextWindow)}${autoIndicator}`;
-		if (contextPercentValue > 90) {
-			contextPercentStr = theme.fg("error", contextPercentDisplay);
-		} else if (contextPercentValue > 70) {
-			contextPercentStr = theme.fg("warning", contextPercentDisplay);
-		} else {
-			contextPercentStr = contextPercentDisplay;
-		}
-		statsParts.push(contextPercentStr);
+		if (!modelInEditor) statsParts.push(this.styleContext(this.getContextText()));
 		if (areExperimentalFeaturesEnabled()) {
 			statsParts.push(`${theme.fg("dim", "•")} ${theme.bold(theme.fg("warning", "xp"))}`);
 		}
 
-		let statsLeft = statsParts.join(" ");
+		const lines = modelInEditor
+			? this.renderBesideEditor(width, pwd, statsParts.join(" "))
+			: this.renderStandalone(width, pwd, statsParts.join(" "));
 
-		// Add model name on the right side, plus thinking level if model supports it
-		const modelName = state.model?.id || "no-model";
+		// Add extension statuses on a single line, sorted by key alphabetically
+		const extensionStatuses = this.footerData.getExtensionStatuses();
+		if (extensionStatuses.size > 0) {
+			const sortedStatuses = Array.from(extensionStatuses.entries())
+				.sort(([a], [b]) => a.localeCompare(b))
+				.map(([, text]) => sanitizeStatusText(text));
+			const statusLine = sortedStatuses.join(" ");
+			// Truncate to terminal width with dim ellipsis for consistency with footer style
+			lines.push(truncateToWidth(statusLine, width, theme.fg("dim", "...")));
+		}
 
+		return lines;
+	}
+
+	/** One line under a framed editor, which shows the model and context usage: the directory, usage at the right. */
+	private renderBesideEditor(width: number, pwd: string, stats: string): string[] {
+		const statsWidth = visibleWidth(stats);
+		const pwdRoom = width - statsWidth - 2;
+		if (statsWidth === 0 || pwdRoom < 12) {
+			const lines = [truncateToWidth(theme.fg("dim", pwd), width, theme.fg("dim", "..."))];
+			if (statsWidth > 0) lines.push(theme.fg("dim", truncateToWidth(stats, width, "...")));
+			return lines;
+		}
+		const pwdText = truncateToWidth(pwd, pwdRoom, "...");
+		const padding = " ".repeat(width - visibleWidth(pwdText) - statsWidth);
+		return [`${theme.fg("dim", pwdText)}${padding}${theme.fg("dim", stats)}`];
+	}
+
+	/** The directory, then usage with the model and thinking level at the right. */
+	private renderStandalone(width: number, pwd: string, stats: string): string[] {
+		const state = this.session.state;
+		let statsLeft = stats;
 		let statsLeftWidth = visibleWidth(statsLeft);
 
 		// If statsLeft is too wide, truncate it
@@ -229,20 +303,7 @@ export class FooterComponent implements Component {
 
 		// Calculate available space for padding (minimum 2 spaces between stats and model)
 		const minPadding = 2;
-
-		// Add thinking level indicator if model supports reasoning
-		let rightSideWithoutProvider = modelName;
-		if (state.model?.reasoning) {
-			const thinkingLevel = state.thinkingLevel || "off";
-			rightSideWithoutProvider =
-				thinkingLevel === "off" ? `${modelName} • thinking off` : `${modelName} • ${thinkingLevel}`;
-		}
-		// A virtual model routes each request; show where the latest response went.
-		const routed = this.session.routedModel;
-		if (routed) {
-			const level = routed.thinkingLevel ? ` • ${routed.thinkingLevel}` : "";
-			rightSideWithoutProvider += ` → ${routed.model.id}${level}`;
-		}
+		const rightSideWithoutProvider = this.getModelText();
 
 		// Prepend the provider in parentheses if there are multiple providers and there's enough room
 		let rightSide = rightSideWithoutProvider;
@@ -284,19 +345,6 @@ export class FooterComponent implements Component {
 		const dimRemainder = theme.fg("dim", remainder);
 
 		const pwdLine = truncateToWidth(theme.fg("dim", pwd), width, theme.fg("dim", "..."));
-		const lines = [pwdLine, dimStatsLeft + dimRemainder];
-
-		// Add extension statuses on a single line, sorted by key alphabetically
-		const extensionStatuses = this.footerData.getExtensionStatuses();
-		if (extensionStatuses.size > 0) {
-			const sortedStatuses = Array.from(extensionStatuses.entries())
-				.sort(([a], [b]) => a.localeCompare(b))
-				.map(([, text]) => sanitizeStatusText(text));
-			const statusLine = sortedStatuses.join(" ");
-			// Truncate to terminal width with dim ellipsis for consistency with footer style
-			lines.push(truncateToWidth(statusLine, width, theme.fg("dim", "...")));
-		}
-
-		return lines;
+		return [pwdLine, dimStatsLeft + dimRemainder];
 	}
 }

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- `Editor.renderContentLine()` lets subclasses draw into the padding of each content line, for example side borders.
+- `dispatchMouseEvent()` is exported, for components that draw their children themselves and forward mouse events to them.
+
 ## [0.1.0] - 2026-11-20
 
 ### Added

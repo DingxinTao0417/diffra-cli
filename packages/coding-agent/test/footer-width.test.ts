@@ -280,3 +280,35 @@ describe("FooterComponent width handling", () => {
 		expect(stats).not.toContain("(sub)");
 	});
 });
+
+describe("footer under a framed editor", () => {
+	beforeAll(() => {
+		initTheme("dark");
+	});
+
+	const usage = { input: 5400, output: 37, cacheRead: 0, cacheWrite: 0, cost: { total: 0 } };
+	const session = () => createSession({ sessionName: "", usage, reasoning: true, thinkingLevel: "medium" });
+
+	it("fits on one line and leaves the model and context usage to the editor label", () => {
+		const footer = new FooterComponent(session(), createFooterData(2));
+		footer.setModelInEditor(() => true);
+
+		const lines = footer.render(80);
+
+		expect(lines).toHaveLength(1);
+		expect(visibleWidth(lines[0]!)).toBe(80);
+		expect(stripAnsi(lines[0]!)).toMatch(/^\/tmp\/project \(main\) +↑5\.4k ↓37$/);
+		expect(stripAnsi(footer.renderEditorLabel())).toBe("test-model • medium · 12.3%/200k (auto)");
+	});
+
+	it("shows the model and context usage itself where the editor does not", () => {
+		const footer = new FooterComponent(session(), createFooterData(1));
+		footer.setModelInEditor((width) => width >= 100);
+
+		const lines = footer.render(80).map(stripAnsi);
+
+		expect(lines).toHaveLength(2);
+		expect(lines[1]).toContain("12.3%/200k (auto)");
+		expect(lines[1]).toContain("test-model • medium");
+	});
+});

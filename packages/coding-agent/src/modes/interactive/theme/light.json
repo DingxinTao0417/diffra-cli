@@ -10,7 +10,8 @@
 		"green": "okhsl(159 75% 46%)",
 		"red": "okhsl(20 91% 47%)",
 		"yellow": "okhsl(83 99% 47%)",
-		"blueBg": "okhsl(235 19% 91%)"
+		"blueBg": "okhsl(235 19% 91%)",
+		"graphiteBg": "okhsl(260 8% 94%)"
 	},
 	"colors": {
 		"accent": "violet",
@@ -29,7 +30,7 @@
 		"scrollbarThumb": "okhsl(226 7% 65%)",
 		"searchMatchBg": "okhsl(56 22% 91%)",
 		"searchMatchText": "muted",
-		"userMessageBg": "blueBg",
+		"userMessageBg": "graphiteBg",
 		"userMessageText": "text",
 		"customMessageBg": "okhsl(295 25% 91%)",
 		"customMessageText": "muted",

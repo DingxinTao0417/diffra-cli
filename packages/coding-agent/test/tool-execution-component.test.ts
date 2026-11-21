@@ -215,8 +215,8 @@ describe("ToolExecutionComponent parity", () => {
 
 		const rendered = stripAnsi(component.render(200).join("\n"));
 		expect(rendered.match(/Full output:/g)?.length ?? 0).toBe(1);
-		expect(rendered).toMatch(/line-4000[^\n]*\n[^\S\n]*\n \[Full output:/);
-		expect(rendered).not.toMatch(/line-4000[^\n]*\n[^\S\n]*\n[^\S\n]*\n \[Full output:/);
+		expect(rendered).toMatch(/line-4000[^\n]*\n[^\S\n]*\n[^\S\n]*\[Full output:/);
+		expect(rendered).not.toMatch(/line-4000[^\n]*\n[^\S\n]*\n[^\S\n]*\n[^\S\n]*\[Full output:/);
 		expect(rendered).toContain("Truncated: showing 2000 of 4000 lines");
 		expect(rendered).not.toContain("[Showing lines 2001-4000 of 4000. Full output:");
 	});
@@ -263,7 +263,7 @@ describe("ToolExecutionComponent parity", () => {
 	});
 
 	// #10549
-	test("bash renderer shows a result's recorded duration, also for a result restored without a live start", () => {
+	test("bash row shows a result's recorded duration after its title, also for a result restored without a live start", () => {
 		const render = (live: boolean): string => {
 			vi.useFakeTimers();
 			vi.setSystemTime(0);
@@ -285,8 +285,10 @@ describe("ToolExecutionComponent parity", () => {
 			component.updateResult({ content: [], isError: false, durationMs: 4_200 }, false);
 			return stripAnsi(component.render(120).join("\n"));
 		};
-		expect(render(true)).toContain("Took 4.2s");
-		expect(render(false)).toContain("Took 4.2s");
+		for (const rendered of [render(true), render(false)]) {
+			expect(rendered.split("\n")[1]).toBe(" ● $ sleep 4  4.2s");
+			expect(rendered).not.toContain("Took");
+		}
 	});
 
 	test("does not duplicate built-in headers when passed the active built-in definition", () => {
@@ -774,4 +776,105 @@ describe("ToolExecutionComponent parity", () => {
 			expect(collapsed.indexOf(":120-329")).toBeLessThan(collapsed.indexOf("to expand"));
 		});
 	}
+});
+
+describe("tool row", () => {
+	beforeAll(() => {
+		initTheme("dark");
+	});
+
+	function customTool(output: string): ToolDefinition {
+		return {
+			...createBaseToolDefinition(),
+			renderCall: () => new Text(theme.fg("toolTitle", theme.bold("custom_tool run")), 0, 0),
+			// Blank edges like the renderers written for the old panel layout.
+			renderResult: () => new Text(`\n${output}\n`, 0, 0),
+		};
+	}
+
+	function click(y: number): TuiMouseEvent {
+		return {
+			type: "click",
+			button: "left",
+			x: 6,
+			y,
+			screenX: 6,
+			screenY: y,
+			width: 60,
+			height: 10,
+			shift: false,
+			alt: false,
+			ctrl: false,
+		};
+	}
+
+	test("marks the call with a dot by status and hangs the result under ⎿ without blank edges", () => {
+		const component = new ToolExecutionComponent(
+			"custom_tool",
+			"row-1",
+			{},
+			{},
+			customTool("first\nsecond"),
+			createFakeTui(),
+			"/",
+		);
+		const lines = () => component.render(60).map((line) => stripAnsi(line).trimEnd());
+
+		expect(lines()).toEqual(["", " ◐ custom_tool run"]);
+		component.updateResult({ content: [{ type: "text", text: "ok" }], isError: false, durationMs: 1_200 }, false);
+		expect(lines()).toEqual(["", " ● custom_tool run  1.2s", "   ⎿ first", "     second"]);
+		const dot = component.render(60)[1]!;
+		expect(dot).toContain(theme.fg("success", "●"));
+
+		component.updateResult({ content: [{ type: "text", text: "no" }], isError: true }, false);
+		expect(component.render(60)[1]).toContain(theme.fg("error", "●"));
+		expect(lines()[1]).toBe(" ● custom_tool run");
+	});
+
+	test("puts the duration after a wrapped title's last line, within the width", () => {
+		const longTitle: ToolDefinition = { ...customTool("ok"), renderCall: () => new Text("x".repeat(80), 0, 0) };
+		const component = new ToolExecutionComponent("custom_tool", "row-2", {}, {}, longTitle, createFakeTui(), "/");
+		component.updateResult({ content: [], isError: false, durationMs: 59_900 }, false);
+
+		const lines = component.render(40).map((line) => stripAnsi(line).trimEnd());
+		const resultRow = lines.findIndex((line) => line.includes("⎿"));
+
+		expect(lines.every((line) => line.length <= 40)).toBe(true);
+		expect(resultRow).toBeGreaterThan(2);
+		expect(lines[1]).not.toContain("59.9s");
+		expect(lines[resultRow - 1]!.endsWith("x  59.9s")).toBe(true);
+	});
+
+	test("reuses its lines until something changes", () => {
+		const component = new ToolExecutionComponent(
+			"custom_tool",
+			"row-3",
+			{},
+			{},
+			customTool("ok"),
+			createFakeTui(),
+			"/",
+		);
+		component.updateResult({ content: [], isError: false }, false);
+
+		expect(component.render(60)).toEqual(component.render(60));
+		const first = component.render(60);
+		expect(component.render(60)).toBe(first);
+	});
+
+	test("expands the result when it is clicked where the row draws it", () => {
+		const output = Array.from({ length: 30 }, (_, index) => `line ${index}`).join("\n");
+		const definition = createBaseToolDefinition();
+		const component = new ToolExecutionComponent("custom_tool", "row-4", {}, {}, definition, createFakeTui(), "/");
+		component.updateResult({ content: [{ type: "text", text: output }], isError: false }, false);
+		const collapsed = component.render(60).map((line) => stripAnsi(line));
+		const resultRow = collapsed.findIndex((line) => line.includes("⎿"));
+		expect(collapsed[resultRow]).toContain("line 0");
+
+		component.handleMouse(click(resultRow));
+
+		const expanded = component.render(60).map((line) => stripAnsi(line));
+		expect(expanded.length).toBeGreaterThan(collapsed.length);
+		expect(expanded.some((line) => line.includes("line 29"))).toBe(true);
+	});
 });
