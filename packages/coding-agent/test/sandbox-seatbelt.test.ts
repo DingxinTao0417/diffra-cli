@@ -144,6 +144,21 @@ describe.runIf(process.platform === "darwin")("Seatbelt enforcement on macOS", (
 		expect(readFileSync(join(cwd, ".git", "config"), "utf-8"), result.stderr).toBe("[core]\n");
 	});
 
+	it("lets a command write its own output through /dev/stdout and /dev/stderr", () => {
+		const cwd = createWorkspace();
+		const result = run(workingFolderOnly(cwd), cwd, "echo out > /dev/stdout && echo err > /dev/stderr");
+		expect(result.status, result.stderr).toBe(0);
+		expect(result.stdout).toBe("out\n");
+		expect(result.stderr).toBe("err\n");
+	});
+
+	it("does not let /dev/fd reopen a read-only descriptor for writing", () => {
+		const cwd = createWorkspace();
+		const result = run(workingFolderOnly(cwd), cwd, "exec 3< .git/config && echo evil >> /dev/fd/3");
+		expect(result.status).not.toBe(0);
+		expect(readFileSync(join(cwd, ".git", "config"), "utf-8")).toBe("[core]\n");
+	});
+
 	it("runs common tools in read-only mode", () => {
 		const cwd = createWorkspace();
 		const policy: SandboxPolicy = { kind: "read-only", network: false, windowsBackend: "unelevated" };

@@ -55,6 +55,9 @@ const BASE_RULES = `(version 1)
 ; Reads are not limited: the policy limits writes and the network.
 (allow file-read*)
 (allow file-write-data (require-all (path "/dev/null") (vnode-type CHARACTER-DEVICE)))
+; /dev/stdout, /dev/stderr, and /dev/fd/N reopen a descriptor the command already holds, and the kernel refuses a
+; mode the descriptor was not opened with, so this lets a command write only where it already could.
+(allow file-write-data (regex #"^/dev/fd/[0-9]+$"))
 
 ; Pseudo-terminals, for programs such as script and expect that open one.
 (allow pseudo-tty)
