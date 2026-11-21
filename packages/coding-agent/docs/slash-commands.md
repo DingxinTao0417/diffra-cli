@@ -50,6 +50,7 @@ Review a session before exporting or sharing it. Sessions can contain prompts, t
 | `/approval-mode [mode] [--user\|--project]` | Show or change the [approval mode](approval-modes.md); `--user` or `--project` also saves it as the default |
 | `/agents [create\|manage]` | Create, view, edit, or delete [subagents](subagents.md) |
 | `/tasks` | List background agents and their status |
+| `/hooks` | List the configured [hooks](hooks.md) |
 | `/plan [request]` | Enter plan mode, optionally sending a request; `/plan exit` returns to the previous mode |
 | `/reload` | Reload keybindings, extensions, skills, templates, themes, and context files |
 | `/hotkeys` | Show active keyboard shortcuts |

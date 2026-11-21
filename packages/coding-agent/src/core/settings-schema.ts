@@ -284,6 +284,51 @@ const AgentsSettingsSchema = Type.Object({
 	),
 });
 
+const HookEntrySchema = Type.Object(
+	{
+		type: Type.Union([Type.Literal("command"), Type.Literal("http"), Type.Literal("prompt")]),
+		command: Type.Optional(
+			Type.String({ description: "Shell command of a command hook; it gets the event as JSON on stdin." }),
+		),
+		url: Type.Optional(
+			Type.String({ description: "Endpoint of an http hook; it gets the event as a JSON POST body." }),
+		),
+		prompt: Type.Optional(
+			Type.String({ description: "Prompt of a prompt hook; $ARGUMENTS becomes the event JSON." }),
+		),
+		model: Type.Optional(Type.String({ description: "Model of a prompt hook, as provider/model-id." })),
+		name: Type.Optional(Type.String()),
+		description: Type.Optional(Type.String()),
+		timeout: Type.Optional(Type.Number({ description: "Seconds; defaults: command 60, http 600, prompt 30." })),
+		async: Type.Optional(Type.Boolean({ description: "Command hooks: run in the background without waiting." })),
+		env: Type.Optional(Type.Record(Type.String(), Type.String())),
+		shell: Type.Optional(Type.Union([Type.Literal("bash"), Type.Literal("powershell")])),
+		statusMessage: Type.Optional(Type.String()),
+		headers: Type.Optional(Type.Record(Type.String(), Type.String())),
+		allowedEnvVars: Type.Optional(Type.Array(Type.String())),
+		once: Type.Optional(Type.Boolean({ description: "Http hooks: run once per event per session." })),
+	},
+	{ additionalProperties: true },
+);
+
+const HooksSettingsSchema = Type.Record(
+	Type.String(),
+	Type.Array(
+		Type.Object(
+			{
+				matcher: Type.Optional(Type.String()),
+				sequential: Type.Optional(Type.Boolean()),
+				hooks: Type.Array(HookEntrySchema),
+			},
+			{ additionalProperties: true },
+		),
+	),
+	{
+		description:
+			"Hooks by lifecycle event: matcher groups of command, http, or prompt hooks. Hooks of user and project settings all run, project ones first.",
+	},
+);
+
 const PackageSourceSchema = Type.Union(
 	[
 		Type.String({ description: "Load all resources from the package." }),
@@ -523,6 +568,8 @@ export const SettingsSchema = Type.Object(
 		webSearch: Type.Optional(WebSearchSettingsSchema),
 		approvalMode: Type.Optional(ApprovalModeSchema),
 		agents: Type.Optional(AgentsSettingsSchema),
+		hooks: Type.Optional(HooksSettingsSchema),
+		disableAllHooks: Type.Optional(Type.Boolean({ description: "Run no hooks.", default: false })),
 		permissions: Type.Optional(PermissionsSettingsSchema),
 		sessionDir: Type.Optional(
 			Type.String({

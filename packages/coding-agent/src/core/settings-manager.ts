@@ -146,7 +146,28 @@ function resolveDefaultTools(entries: string[]): string[] {
 function deepMergeSettings(base: Settings, overrides: Settings): Settings {
 	const merged = deepMergeObjects(base as Record<string, unknown>, overrides as Record<string, unknown>) as Settings;
 	const defaultTools = mergeDefaultTools(base.defaultTools, overrides.defaultTools);
-	return defaultTools === undefined ? merged : { ...merged, defaultTools };
+	const hooks = mergeHooks(base.hooks, overrides.hooks);
+	return {
+		...merged,
+		...(defaultTools === undefined ? {} : { defaultTools }),
+		...(hooks === undefined ? {} : { hooks }),
+	};
+}
+
+/**
+ * Merge `hooks` of two settings layers: the matcher groups of each event add up, the overriding
+ * layer's (the project's) first, so both layers' hooks run.
+ */
+function mergeHooks(base: Settings["hooks"], overrides: Settings["hooks"]): Settings["hooks"] {
+	if (overrides === undefined) return base;
+	// Settings files are not validated; a malformed value replaces instead of throwing here.
+	if (!isMergeableObject(base) || !isMergeableObject(overrides)) return overrides;
+	const merged: NonNullable<Settings["hooks"]> = { ...base };
+	for (const [event, groups] of Object.entries(overrides)) {
+		const inherited = base[event];
+		merged[event] = Array.isArray(groups) && Array.isArray(inherited) ? [...groups, ...inherited] : groups;
+	}
+	return merged;
 }
 
 function parseTimeoutSetting(value: unknown, settingName: string): number | undefined {

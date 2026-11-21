@@ -63,8 +63,8 @@ export interface AgentToolHost {
 	approvalMode(): ApprovalMode;
 	/** Nesting depth of a call: 1 for the parent session's own calls. */
 	depthOf(toolCallId: string): number;
-	enterScope(callId: string, scope: SubagentScope, depth: number): void;
-	exitScope(callId: string): void;
+	enterScope(callId: string, agentType: string, scope: SubagentScope, depth: number): void;
+	exitScope(callId: string, agentType: string, lastMessage: string): void;
 	background: BackgroundAgents;
 	/** Tell the parent agent that a background agent finished. */
 	notify(agent: BackgroundAgent): void;
@@ -114,7 +114,7 @@ export function createAgentToolDefinition(host: AgentToolHost): ToolDefinition<t
 			};
 			const tools = childTools(ctx, definition, depth < maxDepth);
 			const run = (runSignal: AbortSignal, onProgress: (progress: SubagentProgress) => void) => {
-				host.enterScope(toolCallId, scope, depth);
+				host.enterScope(toolCallId, definition.name, scope, depth);
 				return runSubagent({
 					definition,
 					prompt: params.prompt,
@@ -125,7 +125,11 @@ export function createAgentToolDefinition(host: AgentToolHost): ToolDefinition<t
 					registry: ctx.modelRegistry,
 					signal: runSignal,
 					onProgress,
-				}).finally(() => host.exitScope(toolCallId));
+				}).then((result) => {
+					const outcome = result.outcome;
+					host.exitScope(toolCallId, definition.name, outcome.kind === "goal" ? outcome.text : outcome.partial);
+					return result;
+				});
 			};
 			const details = (
 				status: AgentToolDetails["status"],

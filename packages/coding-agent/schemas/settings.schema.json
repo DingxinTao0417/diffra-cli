@@ -733,6 +733,134 @@
         }
       }
     },
+    "hooks": {
+      "type": "object",
+      "patternProperties": {
+        "^.*$": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "hooks"
+            ],
+            "properties": {
+              "matcher": {
+                "type": "string"
+              },
+              "sequential": {
+                "type": "boolean"
+              },
+              "hooks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "command"
+                        },
+                        {
+                          "type": "string",
+                          "const": "http"
+                        },
+                        {
+                          "type": "string",
+                          "const": "prompt"
+                        }
+                      ]
+                    },
+                    "command": {
+                      "type": "string",
+                      "description": "Shell command of a command hook; it gets the event as JSON on stdin."
+                    },
+                    "url": {
+                      "type": "string",
+                      "description": "Endpoint of an http hook; it gets the event as a JSON POST body."
+                    },
+                    "prompt": {
+                      "type": "string",
+                      "description": "Prompt of a prompt hook; $ARGUMENTS becomes the event JSON."
+                    },
+                    "model": {
+                      "type": "string",
+                      "description": "Model of a prompt hook, as provider/model-id."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "timeout": {
+                      "type": "number",
+                      "description": "Seconds; defaults: command 60, http 600, prompt 30."
+                    },
+                    "async": {
+                      "type": "boolean",
+                      "description": "Command hooks: run in the background without waiting."
+                    },
+                    "env": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "shell": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "const": "bash"
+                        },
+                        {
+                          "type": "string",
+                          "const": "powershell"
+                        }
+                      ]
+                    },
+                    "statusMessage": {
+                      "type": "string"
+                    },
+                    "headers": {
+                      "type": "object",
+                      "patternProperties": {
+                        "^.*$": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "allowedEnvVars": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "once": {
+                      "type": "boolean",
+                      "description": "Http hooks: run once per event per session."
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            },
+            "additionalProperties": true
+          }
+        }
+      },
+      "description": "Hooks by lifecycle event: matcher groups of command, http, or prompt hooks. Hooks of user and project settings all run, project ones first."
+    },
+    "disableAllHooks": {
+      "type": "boolean",
+      "description": "Run no hooks.",
+      "default": false
+    },
     "permissions": {
       "type": "object",
       "properties": {

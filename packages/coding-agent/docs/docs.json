@@ -36,6 +36,10 @@
               "path": "sessions.md"
             },
             {
+              "title": "Run Hooks on Events",
+              "path": "hooks.md"
+            },
+            {
               "title": "Delegate to Subagents",
               "path": "subagents.md"
             },

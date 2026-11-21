@@ -69,13 +69,13 @@ export function createAgentsExtension(): ExtensionFactory {
 						}
 						return depth + 1;
 					},
-					enterScope: (callId, scope, depth) => {
+					enterScope: (callId, agentType, scope, depth) => {
 						depths.set(callId, depth);
-						emitScope(diffra, { kind: "start", callId, ...scope });
+						emitScope(diffra, { kind: "start", callId, agentType, ...scope });
 					},
-					exitScope: (callId) => {
+					exitScope: (callId, agentType, lastMessage) => {
 						depths.delete(callId);
-						emitScope(diffra, { kind: "end", callId });
+						emitScope(diffra, { kind: "end", callId, agentType, lastMessage });
 					},
 					background,
 					notify: (agent) => {

@@ -9,10 +9,10 @@ import { type ApprovalMode, isApprovalMode } from "../../core/approval-mode.ts";
 /** Channel on `diffra.events` for {@link SubagentScopeEvent}s. */
 export const SUBAGENT_SCOPE_CHANNEL = "diffra:subagent-scope";
 
-/** A subagent started (its calls have ids `<callId>/...`) or ended. */
+/** A subagent started (its calls have ids `<callId>/...`) or ended, with its final text. */
 export type SubagentScopeEvent =
-	| { kind: "start"; callId: string; background: boolean; approvalMode: ApprovalMode }
-	| { kind: "end"; callId: string };
+	| { kind: "start"; callId: string; agentType: string; background: boolean; approvalMode: ApprovalMode }
+	| { kind: "end"; callId: string; agentType: string; lastMessage: string };
 
 /** The scope of one running subagent. */
 export interface SubagentScope {
@@ -24,8 +24,8 @@ export interface SubagentScope {
 export function isSubagentScopeEvent(value: unknown): value is SubagentScopeEvent {
 	if (typeof value !== "object" || value === null) return false;
 	const event = value as Record<string, unknown>;
-	if (typeof event.callId !== "string") return false;
-	if (event.kind === "end") return true;
+	if (typeof event.callId !== "string" || typeof event.agentType !== "string") return false;
+	if (event.kind === "end") return typeof event.lastMessage === "string";
 	return event.kind === "start" && typeof event.background === "boolean" && isApprovalMode(event.approvalMode);
 }
 

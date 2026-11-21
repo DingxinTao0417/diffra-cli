@@ -2,6 +2,7 @@ import type { InlineExtension } from "../core/extensions/types.ts";
 import agentsExtension from "./agents/index.ts";
 import approvalExtension from "./approval/index.ts";
 import codemodeExtension from "./codemode/index.ts";
+import hooksExtension from "./hooks/index.ts";
 import llamaExtension from "./llama/index.ts";
 import mcpExtension from "./mcp/index.ts";
 import todoExtension from "./todo/index.ts";
@@ -11,6 +12,8 @@ import webSearchExtension from "./web-search/index.ts";
 
 export const builtInExtensions: InlineExtension[] = [
 	{ name: "llama.cpp", factory: llamaExtension, builtin: true },
+	// Hooks load before approval, so PreToolUse hooks run before permission checks.
+	{ name: "hooks", factory: hooksExtension, builtin: true },
 	// Not replaceable: approval modes guard every tool call, so another extension's `/plan` must not remove them.
 	{ name: "approval", factory: approvalExtension, builtin: true },
 	// Replaceable: an extension that registers `codemode`, `tool_search`, `todo_write`, `web_fetch`,
