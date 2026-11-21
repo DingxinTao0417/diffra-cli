@@ -150,12 +150,13 @@ The MCP resource tools (`list_mcp_resources`, `list_mcp_resource_templates`, `re
 | `find` | Find paths using glob patterns |
 | `ls` | List directory contents |
 
-Built-in extensions add two more tools. They are off by default; the MCP extension turns them on when an MCP server needs them (see [MCP](mcp.md#control-tool-exposure)). To enable them yourself, name them in `--tools` or `defaultTools`.
+Built-in extensions add more tools. They are off by default; the MCP extension turns `codemode` and `tool_search` on when an MCP server needs them (see [MCP](mcp.md#control-tool-exposure)). To enable them yourself, name them in `--tools` or `defaultTools`.
 
 | Built-in extension | Purpose |
 |---|---|
 | `codemode` | Run JavaScript that calls the other tools, for example in parallel with `Promise.allSettled`; only the script's output reaches the model |
 | `tool_search` | Search tools that are not declared to the model (`codemode` and `deferred` exposure, such as MCP tools) and declare the matches for the next call |
+| `todo_write` | Keep a user-visible task list for multi-step work (see [Todo list](#todo-list)) |
 
 ### Enable codemode
 
@@ -182,6 +183,14 @@ Scripts run in a QuickJS sandbox and reach the other tools through `tools.<name>
 ### Tool search
 
 `tool_search` is off by default; enable it with `"defaultTools": ["+tool_search"]` or `--tools`. It uses the same ranking as `searchTools()` over tools that are not declared yet and declares the matches for the next model call. Loaded tools are recorded in the session like other tool changes, so they stay declared on that branch.
+
+### Todo list
+
+`todo_write` is off by default; enable it with `"defaultTools": ["+todo_write"]` or `--tools +todo_write`. While it is active, the model keeps a short task list for complex or multi-step work. Each call sends the whole list; every todo has an `id`, `content`, a `status` (`pending`, `in_progress`, or `completed`), and optionally `blockedBy`, the ids of todos that must be completed first. Diffra rejects lists with blank ids or content, duplicate ids, and dependencies that are unknown, on the todo itself, or circular. When the model resends a todo of an unfinished list without `blockedBy`, its dependencies are kept; `"blockedBy": []` removes them.
+
+The tool result shows the list: `○` pending, `◐` in progress, `●` completed. While a run is in progress and the latest list has scrolled up, a "Current tasks" panel above the editor shows up to five unfinished todos, in-progress first. It is hidden once the user sends a new message or every todo is completed.
+
+The list is stored in the tool results of the session, so it survives `--resume` and follows `/tree` and `/fork`: each branch has the list of its latest `todo_write` call.
 
 <a id="resource-options"></a>
 

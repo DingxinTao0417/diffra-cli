@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `todo_write`, a built-in tool (`builtin:todo`) for a user-visible task list, following Qwen Code's `todo_write`. It is off by default; enable it with `"defaultTools": ["+todo_write"]` or `--tools +todo_write`. Todos have an id, content, a status, and optional `blockedBy` dependencies. The list is stored in the session, so it survives resume and follows `/tree` and `/fork`, and a "Current tasks" panel shows unfinished todos during a run.
+
 ### Changed
 
 - The input box is a rounded frame with a `❯` prompt and the diffra name on top. The model, thinking level, and context usage moved into its bottom border, and the footer fits on one line while it shows. Extension editors and terminals narrower than 20 columns keep the previous layout.

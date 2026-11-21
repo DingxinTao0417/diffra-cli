@@ -8,6 +8,10 @@
  * State is stored in tool result details (not external files), which allows
  * proper branching - when you branch, the todo state is automatically
  * correct for that point in history.
+ *
+ * Diffra also ships a built-in `todo_write` tool (`builtin:todo`, enable it with
+ * `"defaultTools": ["+todo_write"]`). This example is a smaller, separate tool
+ * named `todo` that shows the session-entry state pattern.
  */
 
 import { StringEnum } from "@diffra-ai/ai";
