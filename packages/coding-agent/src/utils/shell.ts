@@ -80,7 +80,7 @@ function findExecutableOnPath(executable: string): string | null {
  * Resolve shell configuration based on platform and an optional explicit shell path.
  * Resolution order:
  * 1. User-specified shellPath
- * 2. On Windows: Git Bash in known locations, then bash on PATH
+ * 2. On Windows: Git Bash in known locations, then beside git on PATH, then bash on PATH
  * 3. On Unix: /bin/bash, then bash on PATH, then fallback to sh
  */
 export function getShellConfig(customShellPath?: string): ShellConfig {
@@ -110,7 +110,18 @@ export function getShellConfig(customShellPath?: string): ShellConfig {
 			}
 		}
 
-		// 3. Fallback: search bash.exe on PATH (Cygwin, MSYS2, WSL, etc.)
+		// 3. Git Bash beside git.exe on PATH. Installs outside %ProgramFiles% put only <root>\cmd on PATH
+		//    by default, and the first bash.exe on PATH may then be the WSL Store alias.
+		const gitOnPath = findExecutableOnPath("git.exe");
+		if (gitOnPath) {
+			const gitBash = win32.join(win32.dirname(win32.dirname(gitOnPath)), "bin", "bash.exe");
+			if (shellPathExists(gitBash)) {
+				return getBashShellConfig(gitBash);
+			}
+			paths.push(gitBash);
+		}
+
+		// 4. Fallback: search bash.exe on PATH (Cygwin, MSYS2, WSL, etc.)
 		const bashOnPath = findExecutableOnPath("bash.exe");
 		if (bashOnPath) {
 			return getBashShellConfig(bashOnPath);

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- On Windows, Bash commands no longer hang and fail when Git for Windows is installed outside `%ProgramFiles%` (for example `D:\Program Files\Git`). Diffra now finds Git Bash next to `git.exe` on `PATH` before falling back to the first `bash.exe` on `PATH`, which can be the WSL Store alias when WSL is not set up.
+
 ## [0.1.1] - 2026-11-20
 
 ### Changed

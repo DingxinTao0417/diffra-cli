@@ -21,7 +21,8 @@ Diffra resolves Bash in this order:
 1. `shellPath` from `~/.diffra/agent/settings.json`
 2. Git Bash at `%ProgramFiles%\Git\bin\bash.exe`
 3. Git Bash at `%ProgramFiles(x86)%\Git\bin\bash.exe`
-4. `bash.exe` on `PATH`, including Cygwin, MSYS2, or legacy WSL Bash
+4. Git Bash next to `git.exe` on `PATH`, for Git installed on another drive or in a custom folder (`<Git folder>\cmd\git.exe` gives `<Git folder>\bin\bash.exe`)
+5. `bash.exe` on `PATH`, including Cygwin, MSYS2, or legacy WSL Bash
 
 Start Diffra and enter this command to verify the shell:
 

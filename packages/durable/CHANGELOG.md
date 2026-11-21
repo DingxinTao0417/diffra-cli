@@ -12,6 +12,10 @@
 - `SignalState` is tagged: `{ kind: "value", value }` or `{ kind: "expired" }`, in place of `{ value }` and `{ expired: true }`. Migration: test `state?.kind === "value"` or `state.kind === "expired"` instead of `"value" in state`. Stored signal memos keep their shape.
 - `CommitResult` (`Storage.commit()`) is tagged: `{ kind: "stored", stored }` or `{ kind: "refused", stored, refused }`. Migration: a custom Storage returns the tagged forms; a caller reads `refused` after checking `result.kind === "refused"`.
 
+### Fixed
+
+- `NodeExecutionEnv` on Windows finds Git Bash next to `git.exe` on `PATH` when Git for Windows is installed outside `%ProgramFiles%`, before falling back to the first `bash.exe` on `PATH`, which can be the WSL Store alias when WSL is not set up.
+
 ## [1.6.0] - 2026-11-20
 
 ### Breaking Changes
