@@ -44,6 +44,10 @@
               "path": "goals.md"
             },
             {
+              "title": "Schedule Prompts and Loops",
+              "path": "scheduled-tasks.md"
+            },
+            {
               "title": "Run Hooks on Events",
               "path": "hooks.md"
             },

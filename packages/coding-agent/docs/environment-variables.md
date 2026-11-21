@@ -83,6 +83,8 @@ These variables are read by Diffra itself:
 | `DIFFRA_PACKAGE_DIR` | Override the package directory, useful for Nix/Guix store paths |
 | `DIFFRA_OFFLINE` | Disable automatic network activity, including model catalog refreshes |
 | `DIFFRA_MEMORY_BASE_DIR` | Base directory of [auto memory](memory.md) instead of the agent directory |
+| `DIFFRA_DISABLE_CRON` | Set to `1` to turn [scheduled tasks](scheduled-tasks.md) off |
+| `DIFFRA_CRON_MAX_AGE_DAYS` | Days until a recurring scheduled job expires, overriding `experimental.cronRecurringMaxAgeDays`; `0` for never |
 | `DIFFRA_WEB_FETCH_PROCESSING_TIMEOUT_MS` | Time limit of `web_fetch`'s model step (default 300000) |
 | `ENABLE_WEB_SEARCH`, `WEB_SEARCH_*` | Configure [`web_search`](web-tools.md#settings) |
 | `DIFFRA_SKIP_VERSION_CHECK` | Disable the npm registry latest-version request |

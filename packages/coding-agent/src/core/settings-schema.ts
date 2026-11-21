@@ -369,6 +369,23 @@ const GoalsSettingsSchema = Type.Object({
 	),
 });
 
+const ExperimentalSettingsSchema = Type.Object({
+	cron: Type.Optional(
+		Type.Boolean({
+			description:
+				"Scheduled tasks: the cron_create, cron_list, cron_delete, and loop_wakeup tools and /loop. Read at session start.",
+			default: SETTINGS_DEFAULTS.experimental.cron,
+		}),
+	),
+	cronRecurringMaxAgeDays: Type.Optional(
+		Type.Number({
+			description:
+				"Days after which a recurring scheduled job fires one last time and is deleted; 0 for never. DIFFRA_CRON_MAX_AGE_DAYS overrides it.",
+			default: SETTINGS_DEFAULTS.experimental.cronRecurringMaxAgeDays,
+		}),
+	),
+});
+
 const PackageSourceSchema = Type.Union(
 	[
 		Type.String({ description: "Load all resources from the package." }),
@@ -611,6 +628,7 @@ export const SettingsSchema = Type.Object(
 		hooks: Type.Optional(HooksSettingsSchema),
 		memory: Type.Optional(MemorySettingsSchema),
 		goals: Type.Optional(GoalsSettingsSchema),
+		experimental: Type.Optional(ExperimentalSettingsSchema),
 		disableAllHooks: Type.Optional(Type.Boolean({ description: "Run no hooks.", default: false })),
 		permissions: Type.Optional(PermissionsSettingsSchema),
 		sessionDir: Type.Optional(

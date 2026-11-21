@@ -66,6 +66,10 @@ export const SETTINGS_DEFAULTS = {
 	goals: {
 		tokenBudget: 30_000_000,
 	},
+	experimental: {
+		cron: true,
+		cronRecurringMaxAgeDays: 7,
+	},
 	agents: {
 		defaultBackground: true,
 		maxSubagentDepth: 5,

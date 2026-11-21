@@ -897,6 +897,21 @@
         }
       }
     },
+    "experimental": {
+      "type": "object",
+      "properties": {
+        "cron": {
+          "type": "boolean",
+          "description": "Scheduled tasks: the cron_create, cron_list, cron_delete, and loop_wakeup tools and /loop. Read at session start.",
+          "default": true
+        },
+        "cronRecurringMaxAgeDays": {
+          "type": "number",
+          "description": "Days after which a recurring scheduled job fires one last time and is deleted; 0 for never. DIFFRA_CRON_MAX_AGE_DAYS overrides it.",
+          "default": 7
+        }
+      }
+    },
     "disableAllHooks": {
       "type": "boolean",
       "description": "Run no hooks.",
