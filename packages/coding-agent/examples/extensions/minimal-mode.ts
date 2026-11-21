@@ -11,12 +11,12 @@
  * - Minimal: Shows only tool call, no output (this extension's collapsed mode)
  *
  * Usage:
- *   pi -e ./minimal-mode.ts
+ *   diffra -e ./minimal-mode.ts
  *
  * Then use ctrl+o to toggle between minimal (collapsed) and full (expanded) views.
  */
 
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI } from "@diffra-ai/cli";
 import {
 	createBashToolDefinition,
 	createEditToolDefinition,
@@ -26,8 +26,8 @@ import {
 	createReadToolDefinition,
 	createWriteToolDefinition,
 	formatReadLineRange,
-} from "@earendil-works/pi-coding-agent";
-import { Text } from "@earendil-works/pi-tui";
+} from "@diffra-ai/cli";
+import { Text } from "@diffra-ai/tui";
 import { homedir } from "os";
 
 /**
@@ -53,13 +53,13 @@ function createBuiltInTools(cwd: string) {
 	};
 }
 
-export default function (pi: ExtensionAPI) {
+export default function (diffra: ExtensionAPI) {
 	const tools = createBuiltInTools(process.cwd());
 
 	// =========================================================================
 	// Read Tool
 	// =========================================================================
-	pi.registerTool({
+	diffra.registerTool({
 		...tools.read,
 
 		renderCall(args, theme, _context) {
@@ -95,7 +95,7 @@ export default function (pi: ExtensionAPI) {
 	// =========================================================================
 	// Bash Tool
 	// =========================================================================
-	pi.registerTool({
+	diffra.registerTool({
 		...tools.bash,
 
 		renderCall(args, theme, _context) {
@@ -135,7 +135,7 @@ export default function (pi: ExtensionAPI) {
 	// =========================================================================
 	// Write Tool
 	// =========================================================================
-	pi.registerTool({
+	diffra.registerTool({
 		...tools.write,
 
 		renderCall(args, theme, _context) {
@@ -168,7 +168,7 @@ export default function (pi: ExtensionAPI) {
 	// =========================================================================
 	// Edit Tool
 	// =========================================================================
-	pi.registerTool({
+	diffra.registerTool({
 		...tools.edit,
 		renderShell: "default",
 
@@ -205,7 +205,7 @@ export default function (pi: ExtensionAPI) {
 	// =========================================================================
 	// Find Tool
 	// =========================================================================
-	pi.registerTool({
+	diffra.registerTool({
 		...tools.find,
 
 		renderCall(args, theme, _context) {
@@ -254,7 +254,7 @@ export default function (pi: ExtensionAPI) {
 	// =========================================================================
 	// Grep Tool
 	// =========================================================================
-	pi.registerTool({
+	diffra.registerTool({
 		...tools.grep,
 
 		renderCall(args, theme, _context) {
@@ -307,7 +307,7 @@ export default function (pi: ExtensionAPI) {
 	// =========================================================================
 	// Ls Tool
 	// =========================================================================
-	pi.registerTool({
+	diffra.registerTool({
 		...tools.ls,
 
 		renderCall(args, theme, _context) {

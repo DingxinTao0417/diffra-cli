@@ -6,10 +6,10 @@
  *   node --conditions=source --experimental-strip-types test/scheduler-fanout-bench.ts [calls...]
  */
 
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { num, obj } from "@earendil-works/pi-schema";
+import { createModels } from "@diffra-ai/ai/models";
+import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall } from "@diffra-ai/ai/providers/faux";
+import { BACKGROUND_CONTEXT as context } from "@diffra-ai/chord/context";
+import { num, obj } from "@diffra-ai/schema";
 import { createRegistry, defineExtension, defineTool, Harness, ToolResultEntry } from "../src/index.ts";
 import { MemoryStorage } from "../src/storage/memory.ts";
 

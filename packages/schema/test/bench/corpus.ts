@@ -16,7 +16,7 @@ const SYLLABLES = [
 	"ta",
 	"ne",
 	"vo",
-	"pi",
+	"diffra",
 	"da",
 	"ru",
 	"xe",

@@ -7,19 +7,10 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-	createHost,
-	defineFacet,
-	defineTable,
-	local,
-	method,
-	openStore,
-	sqliteBackend,
-	str,
-} from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { openNodeSqliteDatabase } from "@earendil-works/chord/sqlite/node";
-import { createModels } from "@earendil-works/pi-ai";
+import { createModels } from "@diffra-ai/ai";
+import { createHost, defineFacet, defineTable, local, method, openStore, sqliteBackend, str } from "@diffra-ai/chord";
+import { BACKGROUND_CONTEXT } from "@diffra-ai/chord/context";
+import { openNodeSqliteDatabase } from "@diffra-ai/chord/sqlite/node";
 import { createRegistry, Harness, ROOT_CONVERSATION_ID } from "../../src/index.ts";
 import { StoreStorage } from "../../src/storage/store/index.ts";
 

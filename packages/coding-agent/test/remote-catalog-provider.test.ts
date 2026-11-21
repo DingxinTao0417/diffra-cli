@@ -8,7 +8,7 @@ import {
 	type ModelsPublication,
 	type Provider,
 	type RefreshModelsContext,
-} from "@earendil-works/pi-ai";
+} from "@diffra-ai/ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VERSION } from "../src/config.ts";
 import {
@@ -372,7 +372,7 @@ describe("personalized catalog provider", () => {
 		const store = new InMemoryModelsStore();
 		const provider = withPersonalizedCatalog(builtinProvider(), personalize);
 
-		// pi versions before per-key lists stored the plain pi.dev catalog here, and saved an empty list
+		// diffra versions before per-key lists stored the plain pi.dev catalog here, and saved an empty list
 		// after a missing pi.dev catalog or a failed first request. Only such an entry can be empty.
 		await store.write(provider.id, { models: [], checkedAt: 1 });
 		await refreshProvider(provider, store, { allowNetwork: false });

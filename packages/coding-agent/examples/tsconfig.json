@@ -1,79 +1,79 @@
 // Type-checks the example extensions against the modules extensions see at run time (core/extensions/virtual-modules.ts):
-// "@earendil-works/pi-ai" is the extension view, which adds TypeBox's Type, Static and TSchema to the compat entry (the
-// view imports "@earendil-works/pi-ai/compat", so that path stays the package's own).
+// "@diffra-ai/ai" is the extension view, which adds TypeBox's Type, Static and TSchema to the compat entry (the
+// view imports "@diffra-ai/ai/compat", so that path stays the package's own).
 // The other paths repeat the root tsconfig.json; keep them in sync.
 // Also the test that imports the subagent example: it type-checks only against the extension view.
 {
 	"extends": "../../../tsconfig.json",
 	"compilerOptions": {
 		"paths": {
-			"@earendil-works/chord": [
+			"@diffra-ai/chord": [
 				"../../../packages/chord/src/index.ts"
 			],
-			"@earendil-works/chord/context": [
+			"@diffra-ai/chord/context": [
 				"../../../packages/chord/src/context/index.ts"
 			],
-			"@earendil-works/chord/delta": [
+			"@diffra-ai/chord/delta": [
 				"../../../packages/chord/src/delta/index.ts"
 			],
-			"@earendil-works/chord/json": [
+			"@diffra-ai/chord/json": [
 				"../../../packages/chord/src/json.ts"
 			],
-			"@earendil-works/chord/watch": [
+			"@diffra-ai/chord/watch": [
 				"../../../packages/chord/src/watch.ts"
 			],
-			"@earendil-works/chord/output": [
+			"@diffra-ai/chord/output": [
 				"../../../packages/chord/src/output.ts"
 			],
-			"@earendil-works/chord/sqlite": [
+			"@diffra-ai/chord/sqlite": [
 				"../../../packages/chord/src/sqlite/index.ts"
 			],
-			"@earendil-works/chord/sqlite/node": [
+			"@diffra-ai/chord/sqlite/node": [
 				"../../../packages/chord/src/sqlite/node.ts"
 			],
-			"@earendil-works/chord/sqlite/cloudflare": [
+			"@diffra-ai/chord/sqlite/cloudflare": [
 				"../../../packages/chord/src/sqlite/cloudflare.ts"
 			],
-			"@earendil-works/chord/telemetry-sqlite": [
+			"@diffra-ai/chord/telemetry-sqlite": [
 				"../../../packages/chord/src/telemetry-sqlite/index.ts"
 			],
-			"@earendil-works/chord/http": [
+			"@diffra-ai/chord/http": [
 				"../../../packages/chord/src/node/http/index.ts"
 			],
-			"@earendil-works/chord/workers": [
+			"@diffra-ai/chord/workers": [
 				"../../../packages/chord/src/node/workers/index.ts"
 			],
-			"@earendil-works/chord/workers/child": [
+			"@diffra-ai/chord/workers/child": [
 				"../../../packages/chord/src/node/workers/child.ts"
 			],
-			"@earendil-works/chord/plugins": [
+			"@diffra-ai/chord/plugins": [
 				"../../../packages/chord/src/node/plugins/index.ts"
 			],
-			"@earendil-works/chord/plugins/runtime": [
+			"@diffra-ai/chord/plugins/runtime": [
 				"../../../packages/chord/src/node/plugins/runtime.ts"
 			],
-			"@earendil-works/chord/app": [
+			"@diffra-ai/chord/app": [
 				"../../../packages/chord/src/node/app/index.ts"
 			],
-			"@earendil-works/chord/app/files": [
+			"@diffra-ai/chord/app/files": [
 				"../../../packages/chord/src/node/app/files-entry.ts"
 			],
-			"@earendil-works/chord/web": [
+			"@diffra-ai/chord/web": [
 				"../../../packages/chord/src/web/index.ts"
 			],
-			"@earendil-works/chord/surfaces": [
+			"@diffra-ai/chord/surfaces": [
 				"../../../packages/chord/src/node/surfaces/index.ts"
 			],
-			"@earendil-works/chord/react": [
+			"@diffra-ai/chord/react": [
 				"../../../packages/chord/src/react/index.ts"
 			],
-			"@earendil-works/chord/tui": [
+			"@diffra-ai/chord/tui": [
 				"../../../packages/chord/src/tui/index.ts"
 			],
-			"@earendil-works/chord/tui/launcher": [
+			"@diffra-ai/chord/tui/launcher": [
 				"../../../packages/chord/src/node/tui/index.ts"
 			],
-			"@earendil-works/chord/sync": [
+			"@diffra-ai/chord/sync": [
 				"../../../packages/chord/src/sync/index.ts"
 			],
 			"@test/contracts/*": [
@@ -94,104 +94,101 @@
 			"@example/shared/*": [
 				"../../chord/test/examples/38-watch-and-rollout/plugins/contracts/*.ts"
 			],
-			"@earendil-works/pi-telemetry": [
+			"@diffra-ai/telemetry": [
 				"../../../packages/telemetry/src/index.ts"
 			],
-			"@earendil-works/pi-telemetry/testing": [
+			"@diffra-ai/telemetry/testing": [
 				"../../../packages/telemetry/src/testing/index.ts"
 			],
-			"@earendil-works/pi-telemetry/render": [
+			"@diffra-ai/telemetry/render": [
 				"../../../packages/telemetry/src/render.ts"
 			],
-			"@earendil-works/pi-codemode": [
+			"@diffra-ai/codemode": [
 				"../../../packages/codemode/src/index.ts"
 			],
-			"@earendil-works/pi-codemode/cloudflare": [
+			"@diffra-ai/codemode/cloudflare": [
 				"../../../packages/codemode/src/cloudflare.ts"
 			],
-			"@earendil-works/pi-codemode/declarations": [
+			"@diffra-ai/codemode/declarations": [
 				"../../../packages/codemode/src/declarations.ts"
 			],
-			"@earendil-works/pi-codemode/portable": [
+			"@diffra-ai/codemode/portable": [
 				"../../../packages/codemode/src/portable.ts"
 			],
-			"@earendil-works/pi-codemode/source": [
+			"@diffra-ai/codemode/source": [
 				"../../../packages/codemode/src/source.ts"
 			],
-			"@earendil-works/pi-codemode/worker": [
+			"@diffra-ai/codemode/worker": [
 				"../../../packages/codemode/src/runtime/worker.ts"
 			],
-			"@earendil-works/pi-schema": [
+			"@diffra-ai/schema": [
 				"../../../packages/schema/src/index.ts"
 			],
-			"@earendil-works/pi-schema/formats": [
+			"@diffra-ai/schema/formats": [
 				"../../../packages/schema/src/formats/index.ts"
 			],
-			"@earendil-works/pi-mcp": [
+			"@diffra-ai/mcp": [
 				"../../../packages/mcp/src/index.ts"
 			],
-			"@earendil-works/pi-mcp/oauth": [
+			"@diffra-ai/mcp/oauth": [
 				"../../../packages/mcp/src/oauth/index.ts"
 			],
-			"@earendil-works/pi-mcp/testing": [
+			"@diffra-ai/mcp/testing": [
 				"../../../packages/mcp/src/testing/index.ts"
 			],
-			"@earendil-works/pi-ai": [
-				"../../../packages/coding-agent/src/core/extensions/pi-ai-extension-view.ts"
+			"@diffra-ai/ai": [
+				"../../../packages/coding-agent/src/core/extensions/diffra-ai-extension-view.ts"
 			],
-			"@earendil-works/pi-ai/oauth": [
+			"@diffra-ai/ai/oauth": [
 				"../../../packages/ai/src/oauth.ts"
 			],
-			"@earendil-works/pi-ai/*": [
+			"@diffra-ai/ai/*": [
 				"../../../packages/ai/src/*.ts",
 				"../../../packages/ai/src/providers/*.ts"
 			],
-			"@earendil-works/pi-ai/dist/*": [
+			"@diffra-ai/ai/dist/*": [
 				"../../../packages/ai/src/*"
 			],
-			"@earendil-works/pi-durable": [
+			"@diffra-ai/durable": [
 				"../../../packages/durable/src/index.ts"
 			],
-			"@earendil-works/pi-durable/testing": [
+			"@diffra-ai/durable/testing": [
 				"../../../packages/durable/src/testing/index.ts"
 			],
-			"@earendil-works/pi-durable/*": [
+			"@diffra-ai/durable/*": [
 				"../../../packages/durable/src/*.ts",
 				"../../../packages/durable/src/*/index.ts",
 				"../../../packages/durable/src/*"
 			],
-			"@earendil-works/pi-env": [
+			"@diffra-ai/env": [
 				"../../../packages/env/src/index.ts"
 			],
-			"@earendil-works/pi-agent-core": [
+			"@diffra-ai/agent-core": [
 				"../../../packages/agent/src/index.ts"
 			],
-			"@earendil-works/pi-coding-agent": [
+			"@diffra-ai/cli": [
 				"../../../packages/coding-agent/src/index.ts"
 			],
-			"@earendil-works/pi-coding-agent/hooks": [
+			"@diffra-ai/cli/hooks": [
 				"../../../packages/coding-agent/src/core/hooks/index.ts"
 			],
-			"@earendil-works/pi-coding-agent/*": [
+			"@diffra-ai/cli/*": [
 				"../../../packages/coding-agent/src/*"
 			],
 			"typebox": [
 				"../../../node_modules/typebox"
 			],
-			"@earendil-works/pi-tui": [
+			"@diffra-ai/tui": [
 				"../../../packages/tui/src/index.ts"
 			],
-			"@earendil-works/pi-tui/*": [
+			"@diffra-ai/tui/*": [
 				"../../../packages/tui/src/*"
 			],
-			"@earendil-works/pi-agent-old": [
+			"@diffra-ai/agent-old": [
 				"../../../packages/agent-old/src/index.ts"
 			],
-			"@earendil-works/pi-agent-old/*": [
+			"@diffra-ai/agent-old/*": [
 				"../../../packages/agent-old/src/*"
-			],
-			"@mariozechner/pi-ai": [
-				"../../../packages/coding-agent/src/core/extensions/pi-ai-extension-view.ts"
 			]
 		}
 	},

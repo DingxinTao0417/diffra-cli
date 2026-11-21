@@ -48,9 +48,9 @@ const localConfig = mergeConfig(
 	baseConfig,
 	defineConfig({
 		resolve: {
-			alias: [{ find: /^@earendil-works\/pi-coding-agent$/, replacement: workspaceSourcePaths.codingAgentIndex }],
+			alias: [{ find: /^@diffra-ai\/cli$/, replacement: workspaceSourcePaths.codingAgentIndex }],
 		},
 	}),
 );
 
-export default process.env.PI_EVAL_CONTAINER === "1" ? evalConfig : mergeConfig(localConfig, evalConfig);
+export default process.env.DIFFRA_EVAL_CONTAINER === "1" ? evalConfig : mergeConfig(localConfig, evalConfig);

@@ -118,7 +118,7 @@ describe("powershell exit codes", () => {
 							output += data.toString();
 						},
 					});
-					unfinishedResults.push([command, exitCode, output.includes("pi-ran")]);
+					unfinishedResults.push([command, exitCode, output.includes("diffra-ran")]);
 				}
 				expect(unfinishedResults).toEqual(unfinished.map((command) => [command, 1, false]));
 			},

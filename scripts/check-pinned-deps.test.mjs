@@ -9,7 +9,7 @@ import test from "node:test";
 const script = fileURLToPath(new URL("./check-pinned-deps.mjs", import.meta.url));
 
 async function check(t, manifest) {
-	const root = await mkdtemp(join(tmpdir(), "pi-pinned-deps-"));
+	const root = await mkdtemp(join(tmpdir(), "diffra-pinned-deps-"));
 	t.after(() => rm(root, { recursive: true, force: true }));
 	await writeFile(join(root, "package.json"), JSON.stringify(manifest));
 	return spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" });
@@ -19,20 +19,20 @@ async function check(t, manifest) {
 test("rejects internal and external registry dependency ranges in every direct dependency section", async (t) => {
 	const result = await check(t, {
 		dependencies: {
-			"@earendil-works/pi-codemode": "^1.2.0",
-			"@earendil-works/chord": "~1.2.0",
+			"@diffra-ai/codemode": "^1.2.0",
+			"@diffra-ai/chord": "~1.2.0",
 			external: "^1.0.0",
 		},
-		devDependencies: { "@earendil-works/pi-ai": "1.x" },
-		optionalDependencies: { "@earendil-works/pi-tui": "*" },
+		devDependencies: { "@diffra-ai/ai": "1.x" },
+		optionalDependencies: { "@diffra-ai/tui": "*" },
 	});
 	assert.equal(result.status, 1);
 	for (const dependency of [
-		"dependencies.@earendil-works/pi-codemode",
-		"dependencies.@earendil-works/chord",
+		"dependencies.@diffra-ai/codemode",
+		"dependencies.@diffra-ai/chord",
 		"dependencies.external",
-		"devDependencies.@earendil-works/pi-ai",
-		"optionalDependencies.@earendil-works/pi-tui",
+		"devDependencies.@diffra-ai/ai",
+		"optionalDependencies.@diffra-ai/tui",
 	]) {
 		assert.ok(result.stderr.includes(`${dependency} must be pinned`), result.stderr);
 	}
@@ -41,22 +41,22 @@ test("rejects internal and external registry dependency ranges in every direct d
 test("accepts exact internal and external versions, exact registry aliases, and non-registry specifiers", async (t) => {
 	const result = await check(t, {
 		dependencies: {
-			"@earendil-works/pi-codemode": "1.2.0",
-			"@earendil-works/chord": "1.2.0",
+			"@diffra-ai/codemode": "1.2.0",
+			"@diffra-ai/chord": "1.2.0",
 			external: "1.0.0",
-			alias: "npm:@earendil-works/pi-ai@1.1.0",
+			alias: "npm:@diffra-ai/ai@1.1.0",
 			local: "file:../local",
 			workspace: "workspace:*",
 		},
-		devDependencies: { "@earendil-works/pi-ai": "1.2.0" },
-		optionalDependencies: { "@earendil-works/pi-tui": "1.2.0-rc.1" },
+		devDependencies: { "@diffra-ai/ai": "1.2.0" },
+		optionalDependencies: { "@diffra-ai/tui": "1.2.0-rc.1" },
 	});
 	assert.equal(result.status, 0, result.stderr);
 });
 
 test("rejects registry alias ranges", async (t) => {
 	const result = await check(t, {
-		dependencies: { alias: "npm:@earendil-works/pi-ai@^1.2.0" },
+		dependencies: { alias: "npm:@diffra-ai/ai@^1.2.0" },
 	});
 	assert.equal(result.status, 1);
 	assert.match(result.stderr, /dependencies\.alias must be pinned/);

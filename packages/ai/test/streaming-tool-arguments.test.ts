@@ -4,7 +4,7 @@ import { stream as streamAnthropic } from "../src/api/anthropic-messages.ts";
 import { stream as streamMistral } from "../src/api/mistral-conversations.ts";
 import { stream as streamOpenAICompletions } from "../src/api/openai-completions.ts";
 import { processResponsesStream } from "../src/api/openai-responses-shared.ts";
-import { stream as streamPiMessages } from "../src/api/pi-messages.ts";
+import { stream as streamDiffraMessages } from "../src/api/pi-messages.ts";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "../src/providers/faux.ts";
 import type { AssistantMessage, AssistantMessageEvent, Model, TranscriptContext } from "../src/types.ts";
 import { AssistantMessageEventStream } from "../src/utils/event-stream.ts";
@@ -290,7 +290,7 @@ const PATHS: readonly Path[] = [
 	{
 		name: "pi-messages",
 		stream: (deltas, args) =>
-			streamPiMessages(
+			streamDiffraMessages(
 				{
 					...baseModel,
 					id: "auto",

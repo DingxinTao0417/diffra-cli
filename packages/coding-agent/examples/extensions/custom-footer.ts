@@ -8,14 +8,14 @@
  * Token stats come from ctx.sessionManager/ctx.model (already accessible).
  */
 
-import type { AssistantMessage } from "@earendil-works/pi-ai";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
+import type { AssistantMessage } from "@diffra-ai/ai";
+import type { ExtensionAPI } from "@diffra-ai/cli";
+import { truncateToWidth, visibleWidth } from "@diffra-ai/tui";
 
-export default function (pi: ExtensionAPI) {
+export default function (diffra: ExtensionAPI) {
 	let enabled = false;
 
-	pi.registerCommand("footer", {
+	diffra.registerCommand("footer", {
 		description: "Toggle custom footer",
 		handler: async (_args, ctx) => {
 			enabled = !enabled;

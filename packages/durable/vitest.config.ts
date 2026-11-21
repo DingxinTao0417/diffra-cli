@@ -14,8 +14,8 @@ export default defineConfig({
 	resolve: {
 		conditions: ["source"],
 		alias: [
-			{ find: /^@earendil-works\/pi-durable$/, replacement: durableSrcIndex },
-			{ find: /^@earendil-works\/pi-durable\/testing$/, replacement: durableSrcTesting },
+			{ find: /^@diffra-ai\/durable$/, replacement: durableSrcIndex },
+			{ find: /^@diffra-ai\/durable\/testing$/, replacement: durableSrcTesting },
 		],
 	},
 	ssr: { resolve: { conditions: ["source"] } },

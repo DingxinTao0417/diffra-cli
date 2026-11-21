@@ -41,8 +41,8 @@ packages/env/bin/
 packages/env/daemon/target/
 todo.md
 plans/
-.pi/hf-sessions/
-.pi/hf-sessions-backup/
-.pi/settings.json
+.diffra/hf-sessions/
+.diffra/hf-sessions-backup/
+.diffra/settings.json
 collect.sh
-packages/agent/docs/extensions/pi-server-artifact/index.md
+packages/agent/docs/extensions/diffra-server-artifact/index.md

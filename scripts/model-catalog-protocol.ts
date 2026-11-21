@@ -1,13 +1,13 @@
 /**
- * Model catalog protocol shared by pi and pi.dev.
+ * Model catalog protocol shared by diffra and pi.dev.
  *
  * This file is copied verbatim into two repositories. Change both copies in
  * the same pair of pull requests and keep them byte for byte identical:
  *
- *   earendil-works/pi      scripts/model-catalog-protocol.ts
+ *   DingxinTao0417/diffra-cli      scripts/model-catalog-protocol.ts
  *   earendil-works/pi.dev  src/shared/models/protocol.ts
  *
- * pi uses it to publish catalog revisions and to test clients against the
+ * diffra uses it to publish catalog revisions and to test clients against the
  * catalog selection pi.dev performs. pi.dev uses it to serve catalog requests.
  * Keep it free of imports and runtime specific APIs so it runs unchanged in
  * Node.js and Cloudflare Workers.
@@ -30,18 +30,18 @@ export const MODEL_CATALOG_PREFIX = `models/v${MODEL_CATALOG_SCHEMA_VERSION}`;
 export const MODEL_CATALOG_INDEX_KEY = `${MODEL_CATALOG_PREFIX}/index.json`;
 export const MODEL_CATALOG_REVISION_RE = /^sha256-[0-9a-f]{64}$/;
 
-const PI_VERSION_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
-const PI_USER_AGENT_RE = /^pi\/([^\s()]+)(?: \([^;()]+(?:;\s*[^;()]+(?:;\s*[^()]+)?)?\))?$/i;
+const DIFFRA_VERSION_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
+const DIFFRA_USER_AGENT_RE = /^pi\/([^\s()]+)(?: \([^;()]+(?:;\s*[^;()]+(?:;\s*[^()]+)?)?\))?$/i;
 const MODEL_TYPE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-type ParsedPiVersion = readonly [major: number, minor: number, patch: number, prerelease: string];
+type ParsedDiffraVersion = readonly [major: number, minor: number, patch: number, prerelease: string];
 
 export type ModelCatalogArtifact = "models.json" | "models.all.json" | "providers.json";
 
 export type ModelCatalogRepresentation = "legacy" | "typed";
 
 export type ModelCatalogIndexEntry = {
-	minimumPiVersion: string;
+	minimumDiffraVersion: string;
 	revision: string;
 };
 
@@ -52,7 +52,7 @@ export type ModelCatalogIndex = {
 };
 
 export type ModelCatalogRequest =
-	| { kind: "catalog"; piVersion: string | undefined; representation: ModelCatalogRepresentation }
+	| { kind: "catalog"; diffraVersion: string | undefined; representation: ModelCatalogRepresentation }
 	| { kind: "invalid"; error: string };
 
 export function getModelCatalogArtifactKey(revision: string, artifact: ModelCatalogArtifact): string {
@@ -68,13 +68,13 @@ export function getModelCatalogProviderKey(
 	return `${MODEL_CATALOG_PREFIX}/revisions/${revision}/providers/${provider}${suffix}`;
 }
 
-export function isValidModelCatalogPiVersion(version: string): boolean {
-	return parsePiVersion(version) !== undefined;
+export function isValidModelCatalogDiffraVersion(version: string): boolean {
+	return parseDiffraVersion(version) !== undefined;
 }
 
-/** Compare two Pi versions with semver precedence. Throws for invalid versions. */
-export function compareModelCatalogPiVersions(left: string, right: string): number {
-	return comparePiVersions(requirePiVersion(left), requirePiVersion(right));
+/** Compare two Diffra versions with semver precedence. Throws for invalid versions. */
+export function compareModelCatalogDiffraVersions(left: string, right: string): number {
+	return compareDiffraVersions(requireDiffraVersion(left), requireDiffraVersion(right));
 }
 
 /**
@@ -96,10 +96,10 @@ export function parseModelCatalogRepresentation(
 /**
  * Decide how to answer a catalog request from its URL and User-Agent.
  *
- * Released clients do not send `pi-version`, so clients that identify as Pi
+ * Released clients do not send `pi-version`, so clients that identify as Diffra
  * are served the catalog for the version in their User-Agent. The response
  * therefore varies on the User-Agent, and the server must say so with `Vary`.
- * An explicit `pi-version` takes precedence. Requests without a Pi User-Agent
+ * An explicit `pi-version` takes precedence. Requests without a Diffra User-Agent
  * receive the default catalog.
  */
 export function parseModelCatalogRequest(url: string | URL, userAgent: string | null | undefined): ModelCatalogRequest {
@@ -109,45 +109,45 @@ export function parseModelCatalogRequest(url: string | URL, userAgent: string | 
 		return { kind: "invalid", error: "Invalid model types." };
 	}
 
-	const piVersion = requestUrl.searchParams.get("pi-version");
-	if (piVersion === null) {
-		const userAgentVersion = PI_USER_AGENT_RE.exec(userAgent ?? "")?.[1];
-		if (userAgentVersion !== undefined && isValidModelCatalogPiVersion(userAgentVersion)) {
-			return { kind: "catalog", piVersion: userAgentVersion, representation };
+	const diffraVersion = requestUrl.searchParams.get("pi-version");
+	if (diffraVersion === null) {
+		const userAgentVersion = DIFFRA_USER_AGENT_RE.exec(userAgent ?? "")?.[1];
+		if (userAgentVersion !== undefined && isValidModelCatalogDiffraVersion(userAgentVersion)) {
+			return { kind: "catalog", diffraVersion: userAgentVersion, representation };
 		}
-		return { kind: "catalog", piVersion: undefined, representation };
+		return { kind: "catalog", diffraVersion: undefined, representation };
 	}
-	if (!isValidModelCatalogPiVersion(piVersion)) {
-		return { kind: "invalid", error: "Invalid Pi version." };
+	if (!isValidModelCatalogDiffraVersion(diffraVersion)) {
+		return { kind: "invalid", error: "Invalid Diffra version." };
 	}
-	return { kind: "catalog", piVersion, representation };
+	return { kind: "catalog", diffraVersion, representation };
 }
 
 /**
- * Select the catalog revision for a Pi version: the entry with the highest
+ * Select the catalog revision for a Diffra version: the entry with the highest
  * minimum version that does not exceed it. Requests without a version receive
  * the default revision. Returns undefined when no entry is compatible.
  */
 export function selectModelCatalog(
 	index: ModelCatalogIndex,
-	piVersion: string | undefined,
+	diffraVersion: string | undefined,
 ): ModelCatalogIndexEntry | undefined {
-	if (piVersion === undefined) {
+	if (diffraVersion === undefined) {
 		return index.catalogs.find((catalog) => catalog.revision === index.defaultRevision);
 	}
 
-	const requestedVersion = parsePiVersion(piVersion);
+	const requestedVersion = parseDiffraVersion(diffraVersion);
 	if (!requestedVersion) {
 		return undefined;
 	}
 
 	let selected: ModelCatalogIndexEntry | undefined;
-	let selectedVersion: ParsedPiVersion | undefined;
+	let selectedVersion: ParsedDiffraVersion | undefined;
 	for (const catalog of index.catalogs) {
-		const minimumVersion = requirePiVersion(catalog.minimumPiVersion);
+		const minimumVersion = requireDiffraVersion(catalog.minimumDiffraVersion);
 		if (
-			comparePiVersions(minimumVersion, requestedVersion) <= 0 &&
-			(!selectedVersion || comparePiVersions(minimumVersion, selectedVersion) > 0)
+			compareDiffraVersions(minimumVersion, requestedVersion) <= 0 &&
+			(!selectedVersion || compareDiffraVersions(minimumVersion, selectedVersion) > 0)
 		) {
 			selected = catalog;
 			selectedVersion = minimumVersion;
@@ -177,8 +177,8 @@ export function parseModelCatalogIndex(value: unknown): ModelCatalogIndex {
 			(catalog) =>
 				typeof catalog !== "object" ||
 				catalog === null ||
-				typeof catalog.minimumPiVersion !== "string" ||
-				!parsePiVersion(catalog.minimumPiVersion) ||
+				typeof catalog.minimumDiffraVersion !== "string" ||
+				!parseDiffraVersion(catalog.minimumDiffraVersion) ||
 				typeof catalog.revision !== "string" ||
 				!MODEL_CATALOG_REVISION_RE.test(catalog.revision),
 		) ||
@@ -190,23 +190,23 @@ export function parseModelCatalogIndex(value: unknown): ModelCatalogIndex {
 	return {
 		schemaVersion: value.schemaVersion,
 		defaultRevision: value.defaultRevision,
-		catalogs: value.catalogs.map(({ minimumPiVersion, revision }) => ({
-			minimumPiVersion,
+		catalogs: value.catalogs.map(({ minimumDiffraVersion, revision }) => ({
+			minimumDiffraVersion,
 			revision,
 		})),
 	};
 }
 
-function requirePiVersion(version: string): ParsedPiVersion {
-	const parsed = parsePiVersion(version);
+function requireDiffraVersion(version: string): ParsedDiffraVersion {
+	const parsed = parseDiffraVersion(version);
 	if (!parsed) {
-		throw new Error(`Invalid Pi version: ${version}`);
+		throw new Error(`Invalid Diffra version: ${version}`);
 	}
 	return parsed;
 }
 
-function parsePiVersion(version: string): ParsedPiVersion | undefined {
-	const match = PI_VERSION_RE.exec(version.trim());
+function parseDiffraVersion(version: string): ParsedDiffraVersion | undefined {
+	const match = DIFFRA_VERSION_RE.exec(version.trim());
 	if (!match) {
 		return undefined;
 	}
@@ -217,7 +217,7 @@ function parsePiVersion(version: string): ParsedPiVersion | undefined {
 	return [parsed[0], parsed[1], parsed[2], match[4] ?? ""];
 }
 
-function comparePiVersions(left: ParsedPiVersion, right: ParsedPiVersion): number {
+function compareDiffraVersions(left: ParsedDiffraVersion, right: ParsedDiffraVersion): number {
 	for (const index of [0, 1, 2] as const) {
 		const difference = left[index] - right[index];
 		if (difference !== 0) {

@@ -3,11 +3,12 @@
 // Session needs no process.
 // Run from packages/durable:
 //   node --conditions=source --experimental-strip-types test/examples/43-subagent-waits.ts
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { AssistantMessage, ToolResultMessage } from "@earendil-works/pi-ai";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { obj, str } from "@earendil-works/pi-schema";
+
+import type { AssistantMessage, ToolResultMessage } from "@diffra-ai/ai";
+import { createModels } from "@diffra-ai/ai/models";
+import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@diffra-ai/ai/providers/faux";
+import { BACKGROUND_CONTEXT } from "@diffra-ai/chord/context";
+import { obj, str } from "@diffra-ai/schema";
 import {
 	configure,
 	createRegistry,

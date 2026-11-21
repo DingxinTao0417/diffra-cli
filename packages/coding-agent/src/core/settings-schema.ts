@@ -1,5 +1,5 @@
 import { type Static, type TSchemaOptions, Type } from "typebox";
-import { ModelThinkingLevelSchema } from "./pi-ai-schemas.ts";
+import { ModelThinkingLevelSchema } from "./diffra-ai-schemas.ts";
 import { SETTINGS_DEFAULTS } from "./settings-defaults.ts";
 
 function nonNegativeSafeInteger(options: { default?: number } = {}) {
@@ -287,7 +287,7 @@ export const SettingsSchema = Type.Object(
 			Type.Array(Type.String(), {
 				minItems: 1,
 				description:
-					'Command `pi update` runs to update Pi itself, in argv form such as ["mise", "use", "-g", "npm:{packageName}@{version}"]. Placeholders: {packageName}, {version}, {installSpec}. PI_SELF_UPDATE_COMMAND takes precedence. Global setting only.',
+					'Command `diffra update` runs to update Diffra itself, in argv form such as ["mise", "use", "-g", "npm:{packageName}@{version}"]. Placeholders: {packageName}, {version}, {installSpec}. DIFFRA_SELF_UPDATE_COMMAND takes precedence. Global setting only.',
 			}),
 		),
 		collapseChangelog: Type.Optional(

@@ -15,7 +15,7 @@ workerMain(
 		return {};
 	},
 	{
-		hostPackages: { "@earendil-works/chord": chord },
+		hostPackages: { "@diffra-ai/chord": chord },
 		redact: (error) => ({ message: String(error) }),
 		onError: console.error,
 	},

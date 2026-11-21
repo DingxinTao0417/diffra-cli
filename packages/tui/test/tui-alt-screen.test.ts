@@ -1748,7 +1748,7 @@ describe("TuiAltScreen", () => {
 		for (const { line, needle } of [
 			{ line: "extensions/starline/fixed-editor/compositor.ts", needle: "starline" },
 			{ line: "earendil-works/pi-tui", needle: "works" },
-			{ line: "~/.pi/agent/settings.json", needle: "agent" },
+			{ line: "~/.diffra/agent/settings.json", needle: "agent" },
 			{ line: "~\\Documents\\pi", needle: "Documents" },
 			{ line: "foo+bar", needle: "bar" },
 		]) {

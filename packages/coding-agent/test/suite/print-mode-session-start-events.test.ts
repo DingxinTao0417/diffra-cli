@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { registerFauxProvider } from "@earendil-works/pi-ai/compat";
+import { registerFauxProvider } from "@diffra-ai/ai/compat";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
 	type CreateAgentSessionRuntimeFactory,
@@ -45,7 +45,7 @@ describe("print mode JSON output of session_start events", () => {
 	});
 
 	test("streams entries appended by session_start at startup and after ctx.newSession()", async () => {
-		const tempDir = join(tmpdir(), `pi-print-start-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+		const tempDir = join(tmpdir(), `diffra-print-start-${Date.now()}-${Math.random().toString(36).slice(2)}`);
 		mkdirSync(tempDir, { recursive: true });
 		const faux = registerFauxProvider({ models: [{ id: "faux-1", reasoning: false }] });
 		cleanups.push(() => {
@@ -66,11 +66,11 @@ describe("print mode JSON output of session_start events", () => {
 				modelRuntime,
 				resourceLoaderOptions: {
 					extensionFactories: [
-						(pi: ExtensionAPI) => {
-							pi.on("session_start", (event) => {
-								pi.appendEntry("start-marker", event.reason);
+						(diffra: ExtensionAPI) => {
+							diffra.on("session_start", (event) => {
+								diffra.appendEntry("start-marker", event.reason);
 							});
-							pi.registerCommand("renew", {
+							diffra.registerCommand("renew", {
 								description: "start a new session",
 								handler: async (_args, ctx) => {
 									await ctx.newSession();

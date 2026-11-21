@@ -1,3 +1,4 @@
+import { createModels } from "@diffra-ai/ai/models";
 import {
 	arr,
 	createHost,
@@ -9,9 +10,8 @@ import {
 	type Native,
 	type RegistryTable,
 	str,
-} from "@earendil-works/chord";
-import { BACKGROUND_CONTEXT as context } from "@earendil-works/chord/context";
-import { createModels } from "@earendil-works/pi-ai/models";
+} from "@diffra-ai/chord";
+import { BACKGROUND_CONTEXT as context } from "@diffra-ai/chord/context";
 import { describe, expect, it } from "vitest";
 import {
 	createRegistry,

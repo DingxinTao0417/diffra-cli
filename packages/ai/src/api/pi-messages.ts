@@ -1,7 +1,7 @@
 /**
  * pi-messages API implementation.
  *
- * Streams pi's own message protocol directly to a backend: the request is a
+ * Streams diffra's own message protocol directly to a backend: the request is a
  * single POST of `{ model, context, options }` to `<baseUrl>/messages`, the
  * response is an SSE stream of serialized assistant-message events plus a
  * terminal `done`/`error` event. This is the wire protocol spoken by the
@@ -111,7 +111,7 @@ export class PiMessagesResponseError extends Error {
 	}
 }
 
-function parsePiMessagesErrorBody(body: string): PiMessagesErrorBody | undefined {
+function parseDiffraMessagesErrorBody(body: string): PiMessagesErrorBody | undefined {
 	try {
 		const parsed = JSON.parse(body) as PiMessagesErrorBody | null;
 		const error = parsed?.error;
@@ -126,7 +126,7 @@ function truncateDiagnosticString(value: string): string {
 	return value.length > maxLength ? `${ownedSlice(value, 0, maxLength)}…` : value;
 }
 
-function formatPiMessagesResponseError(
+function formatDiffraMessagesResponseError(
 	response: Response,
 	body: string,
 	errorBody: PiMessagesErrorBody | undefined,
@@ -138,15 +138,15 @@ function formatPiMessagesResponseError(
 	return `${response.status} ${response.statusText}: ${suffix}${codeSuffix}`;
 }
 
-function createPiMessagesResponseError(
+function createDiffraMessagesResponseError(
 	model: Model<"pi-messages">,
 	url: URL,
 	response: Response,
 	body: string,
 ): PiMessagesResponseError {
-	const errorBody = parsePiMessagesErrorBody(body);
+	const errorBody = parseDiffraMessagesErrorBody(body);
 	const code = typeof errorBody?.error?.code === "string" ? errorBody.error.code : undefined;
-	return new PiMessagesResponseError(formatPiMessagesResponseError(response, body, errorBody), code, {
+	return new PiMessagesResponseError(formatDiffraMessagesResponseError(response, body, errorBody), code, {
 		version: 1,
 		provider: model.provider,
 		model: model.id,
@@ -291,7 +291,7 @@ function createEventConverter(model: Model<"pi-messages">) {
 	};
 }
 
-async function* readPiMessagesEvents(stream: ReadableStream<Uint8Array>): AsyncGenerator<PiMessagesEvent> {
+async function* readDiffraMessagesEvents(stream: ReadableStream<Uint8Array>): AsyncGenerator<PiMessagesEvent> {
 	const decoder = new TextDecoder();
 	const reader = stream.getReader();
 	let buffer = "";
@@ -304,7 +304,7 @@ async function* readPiMessagesEvents(stream: ReadableStream<Uint8Array>): AsyncG
 
 			let split = buffer.indexOf("\n\n");
 			while (split !== -1) {
-				const event = parsePiMessagesEvent(buffer.slice(0, split));
+				const event = parseDiffraMessagesEvent(buffer.slice(0, split));
 				if (event) {
 					yield event;
 				}
@@ -318,7 +318,7 @@ async function* readPiMessagesEvents(stream: ReadableStream<Uint8Array>): AsyncG
 		}
 
 		if (buffer.trim()) {
-			const event = parsePiMessagesEvent(buffer);
+			const event = parseDiffraMessagesEvent(buffer);
 			if (event) {
 				yield event;
 			}
@@ -328,7 +328,7 @@ async function* readPiMessagesEvents(stream: ReadableStream<Uint8Array>): AsyncG
 	}
 }
 
-function parsePiMessagesEvent(raw: string): PiMessagesEvent | undefined {
+function parseDiffraMessagesEvent(raw: string): PiMessagesEvent | undefined {
 	const data = raw
 		.split("\n")
 		.find((line) => line.startsWith("data:"))
@@ -367,7 +367,7 @@ function resolveCacheRetention(cacheRetention?: CacheRetention, env?: ProviderEn
 		return cacheRetention;
 	}
 	// Backend defaults apply when unset; only the legacy env opt-in is mapped.
-	return getProviderEnvValue("PI_CACHE_RETENTION", env) === "long" ? "long" : undefined;
+	return getProviderEnvValue("DIFFRA_CACHE_RETENTION", env) === "long" ? "long" : undefined;
 }
 
 export const stream: StreamFunction<"pi-messages", PiMessagesOptions> = (
@@ -426,15 +426,15 @@ export const stream: StreamFunction<"pi-messages", PiMessagesOptions> = (
 
 			if (!response.ok) {
 				const body = await response.text();
-				throw createPiMessagesResponseError(model, url, response, body);
+				throw createDiffraMessagesResponseError(model, url, response, body);
 			}
 			if (!response.body) {
 				throw new Error(`${model.provider} response has no body`);
 			}
 
-			for await (const piEvent of readPiMessagesEvents(response.body)) {
-				await options?.onProviderStreamEvent?.(piEvent, model);
-				const event = convertEvent(piEvent);
+			for await (const diffraEvent of readDiffraMessagesEvents(response.body)) {
+				await options?.onProviderStreamEvent?.(diffraEvent, model);
+				const event = convertEvent(diffraEvent);
 				eventStream.push(event);
 				if (event.type === "done" || event.type === "error") {
 					return;

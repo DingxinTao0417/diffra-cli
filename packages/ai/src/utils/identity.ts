@@ -1,5 +1,5 @@
 import type { Models, MutableModels } from "../models.ts";
-import { PI_AI_VERSION } from "./version.ts";
+import { DIFFRA_AI_VERSION } from "./version.ts";
 
 /**
  * The `User-Agent` sent to providers:
@@ -20,19 +20,19 @@ export interface ClientAttribution {
 	categories?: string[];
 }
 
-/** pi's attribution, used by pi-agent-core, pi-durable, and the coding agent. */
-export const PI_ATTRIBUTION: ClientAttribution = { name: "pi", url: "https://pi.dev", categories: ["cli-agent"] };
+/** diffra's attribution, used by diffra-agent-core, diffra-durable, and the coding agent. */
+export const DIFFRA_ATTRIBUTION: ClientAttribution = { name: "pi", url: "https://pi.dev", categories: ["cli-agent"] };
 
 /**
- * How pi-ai identifies the calling app to providers. Every field is optional; absent fields use pi-ai's defaults:
- * a detailed `User-Agent` with pi-ai's version and no attribution headers. Plain JSON, so it can be persisted.
+ * How diffra-ai identifies the calling app to providers. Every field is optional; absent fields use diffra-ai's defaults:
+ * a detailed `User-Agent` with diffra-ai's version and no attribution headers. Plain JSON, so it can be persisted.
  */
 export interface ClientIdentity {
 	/** Default: `"detailed"`. */
 	userAgent?: UserAgentMode;
 	/** Provider attribution headers. Absent or `null`: none; `null` also turns off attribution set by a merged identity. */
 	attribution?: ClientAttribution | null;
-	/** Version in the detailed `User-Agent`. Default: the pi-ai version. */
+	/** Version in the detailed `User-Agent`. Default: the diffra-ai version. */
 	version?: string;
 }
 
@@ -60,7 +60,7 @@ export function mergeClientIdentity(...sources: (ClientIdentity | undefined)[]):
 
 /** The version in the detailed `User-Agent`. */
 export function getClientVersion(identity?: ClientIdentity): string {
-	return identity?.version ?? PI_AI_VERSION;
+	return identity?.version ?? DIFFRA_AI_VERSION;
 }
 
 function runtimeDescription(): string | undefined {
@@ -117,7 +117,7 @@ export function getAttributionHeaders(target: ClientIdentityTarget, identity?: C
 				: { "X-OpenRouter-Categories": categories.join(",") }),
 		};
 	}
-	// NVIDIA expects a capitalized origin, such as `Pi`.
+	// NVIDIA expects a capitalized origin, such as `Diffra`.
 	if (isNvidiaNim(target)) return { "X-BILLING-INVOKE-ORIGIN": name.charAt(0).toUpperCase() + name.slice(1) };
 	if (isOpenCode(target)) return { "x-opencode-client": name };
 	return {};

@@ -390,7 +390,7 @@ their frames take no extra hop. Burst median 7.80-8.38 µs against HEAD's 7.82-8
 against 7.99 / 10.36 µs). Host setup (+2-4%) and a document member's read through a reference (+0.25 ns) are accepted
 as they are.
 
-After Delta's tracker stopped allocating a `WeakRef` per change (pi a92283056, merged as 95ec93a08), against HEAD
+After Delta's tracker stopped allocating a `WeakRef` per change (diffra a92283056, merged as 95ec93a08), against HEAD
 95ec93a08 (which has that change too) extracted at a path as long as this checkout's (44 characters). Sol's tight
 harness without a per-operation timer (`taskset -c 4`, five alternating pairs of processes, 31 bursts of 10,000 after
 3 warm-up bursts; medians of the burst medians, ranges in parentheses):
@@ -453,7 +453,7 @@ The forwarded-link gap is not work or retention in 6a's code. It is a V8 decisio
   clear it. So a site that allocates one context per change shows a high survival rate.
 - Heap snapshots taken during and after the run are equal between the two trees, and no 6a object outlives its
   change.
-- pi a92283056 ("Delta's tracker holds its one open change without a WeakRef") removed the cause: the numbers above
+- diffra a92283056 ("Delta's tracker holds its one open change without a WeakRef") removed the cause: the numbers above
   it show the forwarded link at HEAD's level with 6-7 MB promoted and 2 mark-compacts on both.
 
 A retirement under a diamond of derives (`test/bench/derives.ts`: 40 derives in 13 layers of two derives joined
@@ -563,9 +563,9 @@ entry (the first build's `(document_id, kind, seq)` cost (a) 15%). (d)'s burst i
 1,000 in a fresh process 2.17 vs 2.18-2.38 µs; in the full gate, HEAD's in-memory path runs warm from the persisted
 sections before it, the build's does not share as much of their code (`StoredChange`'s variants).
 
-**Durable's conversation view benchmark** (`test/conversation-view-bench.ts`, `PI_DURABLE_BENCH_STORAGE`), two runs
+**Durable's conversation view benchmark** (`test/conversation-view-bench.ts`, `DIFFRA_DURABLE_BENCH_STORAGE`), two runs
 each, `SqliteStorage` → `StoreStorage`: append one entry per commit 56.1-57.2 → 56.2-57.0 µs with one watch, 61.0-62.1
-→ 62.7-63.1 µs with four (+2%); bursts of 50 884-888 → 891 µs; `pi.live` only 62.7-63.0 → 65.1-66.6 µs (+4-6%); a
+→ 62.7-63.1 µs with four (+2%); bursts of 50 884-888 → 891 µs; `diffra.live` only 62.7-63.0 → 65.1-66.6 µs (+4-6%); a
 long-lived watch over 20,000 appends 0.83-0.85 → 0.84-0.85 s CPU; heaps 21.5 → 21.7 MiB.
 
 **Fix round 1** (2026-10-28, after the build reviews): `StoreStorage`'s reads take one promise besides the store's guard

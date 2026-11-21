@@ -19,7 +19,7 @@ function writePackage(directory, manifest, files) {
 }
 
 function createArtifactSet(t) {
-	const temporaryRoot = mkdtempSync(join(tmpdir(), "pi-local-package-install-test-"));
+	const temporaryRoot = mkdtempSync(join(tmpdir(), "diffra-local-package-install-test-"));
 	t.after(() => rmSync(temporaryRoot, { recursive: true, force: true }));
 	const root = join(temporaryRoot, "fixture with spaces");
 	const repoRoot = join(root, "repo");
@@ -110,7 +110,7 @@ test("wires multiple direct packages without registry fallbacks", (t) => {
 	const lockPath = join(consumerDirectory, "package-lock.json");
 	const lockContents = readFileSync(lockPath, "utf8");
 	const lock = JSON.parse(lockContents);
-	const targetLockEntry = Object.values(lock.packages).find((entry) => entry.resolved?.includes("pi-package-test-target"));
+	const targetLockEntry = Object.values(lock.packages).find((entry) => entry.resolved?.includes("diffra-package-test-target"));
 	assert.ok(targetLockEntry);
 	targetLockEntry.resolved = "https://registry.npmjs.org/@pi-package-test/target/-/target-1.0.0.tgz";
 	writeFileSync(lockPath, JSON.stringify(lock));
@@ -147,7 +147,7 @@ test("installs a package as the only direct dependency", (t) => {
 	writeFileSync(installedManifestPath, JSON.stringify(installedManifest));
 	assert.throws(
 		() => smokeTestNpmConsumer({ artifactSet, directory: consumerDirectory, packageName: "@pi-package-test/target" }),
-		/Public Pi package @pi-package-test\/target must declare a string main field/,
+		/Public Diffra package @pi-package-test\/target must declare a string main field/,
 	);
 	writeFileSync(installedManifestPath, installedManifestContents);
 	const lockPath = join(consumerDirectory, "package-lock.json");

@@ -1,5 +1,5 @@
-import type { AgentTool, AgentToolCall } from "@earendil-works/pi-agent-core";
-import type { Usage } from "@earendil-works/pi-ai";
+import type { AgentTool, AgentToolCall } from "@diffra-ai/agent-core";
+import type { Usage } from "@diffra-ai/ai";
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 import {

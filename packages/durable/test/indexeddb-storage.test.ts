@@ -1,9 +1,9 @@
 /// <reference lib="dom" />
 
-import type { Context } from "@earendil-works/chord/context";
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import type { JsonValue } from "@earendil-works/chord/json";
-import { registerStorageConformance } from "@earendil-works/pi-durable/testing";
+import type { Context } from "@diffra-ai/chord/context";
+import { BACKGROUND_CONTEXT } from "@diffra-ai/chord/context";
+import type { JsonValue } from "@diffra-ai/chord/json";
+import { registerStorageConformance } from "@diffra-ai/durable/testing";
 import { IDBKeyRange as FakeIDBKeyRange, IDBObjectStore as FakeIDBObjectStore, IDBFactory } from "fake-indexeddb";
 import { describe, expect, it, vi } from "vitest";
 import { idFromNumber } from "../src/ids.ts";

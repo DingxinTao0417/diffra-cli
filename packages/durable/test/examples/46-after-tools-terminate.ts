@@ -3,10 +3,11 @@
 // sees, "stop" ends the run with `{ terminate: true }`, as a round whose calls all asked to terminate.
 // Run from packages/durable:
 //   node --conditions=source --experimental-strip-types test/examples/46-after-tools-terminate.ts
-import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@earendil-works/pi-ai/providers/faux";
-import { obj, oneOf, str } from "@earendil-works/pi-schema";
+
+import { createModels } from "@diffra-ai/ai/models";
+import { fauxAssistantMessage, fauxProvider, fauxToolCall } from "@diffra-ai/ai/providers/faux";
+import { BACKGROUND_CONTEXT } from "@diffra-ai/chord/context";
+import { obj, oneOf, str } from "@diffra-ai/schema";
 import {
 	type AfterToolsDecision,
 	createRegistry,
