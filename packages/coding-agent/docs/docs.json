@@ -36,6 +36,10 @@
               "path": "sessions.md"
             },
             {
+              "title": "Keep Auto Memory",
+              "path": "memory.md"
+            },
+            {
               "title": "Run Hooks on Events",
               "path": "hooks.md"
             },

@@ -856,6 +856,29 @@
       },
       "description": "Hooks by lifecycle event: matcher groups of command, http, or prompt hooks. Hooks of user and project settings all run, project ones first."
     },
+    "memory": {
+      "type": "object",
+      "properties": {
+        "enableManagedAutoMemory": {
+          "type": "boolean",
+          "description": "Save durable facts from conversations to auto memory in the background after each turn.",
+          "default": true
+        },
+        "enableManagedAutoDream": {
+          "type": "boolean",
+          "description": "Consolidate auto memory in the background, at most once a day after 5 other sessions.",
+          "default": true
+        },
+        "agentMaxTurns": {
+          "type": "number",
+          "description": "Turn limit of the memory agents; 0 for none."
+        },
+        "agentTimeoutMinutes": {
+          "type": "number",
+          "description": "Time limit of the memory agents in minutes; 0 for none."
+        }
+      }
+    },
     "disableAllHooks": {
       "type": "boolean",
       "description": "Run no hooks.",

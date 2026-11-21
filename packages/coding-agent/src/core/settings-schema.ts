@@ -329,6 +329,25 @@ const HooksSettingsSchema = Type.Record(
 	},
 );
 
+const MemorySettingsSchema = Type.Object({
+	enableManagedAutoMemory: Type.Optional(
+		Type.Boolean({
+			description: "Save durable facts from conversations to auto memory in the background after each turn.",
+			default: SETTINGS_DEFAULTS.memory.enableManagedAutoMemory,
+		}),
+	),
+	enableManagedAutoDream: Type.Optional(
+		Type.Boolean({
+			description: "Consolidate auto memory in the background, at most once a day after 5 other sessions.",
+			default: SETTINGS_DEFAULTS.memory.enableManagedAutoDream,
+		}),
+	),
+	agentMaxTurns: Type.Optional(Type.Number({ description: "Turn limit of the memory agents; 0 for none." })),
+	agentTimeoutMinutes: Type.Optional(
+		Type.Number({ description: "Time limit of the memory agents in minutes; 0 for none." }),
+	),
+});
+
 const PackageSourceSchema = Type.Union(
 	[
 		Type.String({ description: "Load all resources from the package." }),
@@ -569,6 +588,7 @@ export const SettingsSchema = Type.Object(
 		approvalMode: Type.Optional(ApprovalModeSchema),
 		agents: Type.Optional(AgentsSettingsSchema),
 		hooks: Type.Optional(HooksSettingsSchema),
+		memory: Type.Optional(MemorySettingsSchema),
 		disableAllHooks: Type.Optional(Type.Boolean({ description: "Run no hooks.", default: false })),
 		permissions: Type.Optional(PermissionsSettingsSchema),
 		sessionDir: Type.Optional(

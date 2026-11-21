@@ -82,6 +82,9 @@ These variables are read by Diffra itself:
 | `DIFFRA_CODING_AGENT_SESSION_DIR` | Override session storage; overridden by `--session-dir` |
 | `DIFFRA_PACKAGE_DIR` | Override the package directory, useful for Nix/Guix store paths |
 | `DIFFRA_OFFLINE` | Disable automatic network activity, including model catalog refreshes |
+| `DIFFRA_MEMORY_BASE_DIR` | Base directory of [auto memory](memory.md) instead of the agent directory |
+| `DIFFRA_WEB_FETCH_PROCESSING_TIMEOUT_MS` | Time limit of `web_fetch`'s model step (default 300000) |
+| `ENABLE_WEB_SEARCH`, `WEB_SEARCH_*` | Configure [`web_search`](web-tools.md#settings) |
 | `DIFFRA_SKIP_VERSION_CHECK` | Disable the npm registry latest-version request |
 | `DIFFRA_SELF_UPDATE_COMMAND` | Command `diffra update` runs to update Diffra itself, split on whitespace, with `{packageName}`, `{version}`, and `{installSpec}` placeholders. Takes precedence over the `selfUpdateCommand` setting. See [Custom update command](cli.md#custom-update-command) |
 | `DIFFRA_TELEMETRY` | Override provider attribution headers: `1`/`true`/`yes` or `0`/`false`/`no` |

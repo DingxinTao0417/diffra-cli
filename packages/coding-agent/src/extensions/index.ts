@@ -5,6 +5,7 @@ import codemodeExtension from "./codemode/index.ts";
 import hooksExtension from "./hooks/index.ts";
 import llamaExtension from "./llama/index.ts";
 import mcpExtension from "./mcp/index.ts";
+import memoryExtension from "./memory/index.ts";
 import todoExtension from "./todo/index.ts";
 import toolSearchExtension from "./tool-search/index.ts";
 import webFetchExtension from "./web-fetch/index.ts";
@@ -26,4 +27,5 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "web-fetch", factory: webFetchExtension, replaceable: true, builtin: true },
 	{ name: "web-search", factory: webSearchExtension, replaceable: true, builtin: true },
 	{ name: "agents", factory: agentsExtension, replaceable: true, builtin: true },
+	{ name: "memory", factory: memoryExtension, replaceable: true, builtin: true },
 ];

@@ -59,6 +59,10 @@ export const SETTINGS_DEFAULTS = {
 		inlineBudget: 3000,
 	},
 	approvalMode: "yolo",
+	memory: {
+		enableManagedAutoMemory: true,
+		enableManagedAutoDream: true,
+	},
 	agents: {
 		defaultBackground: true,
 		maxSubagentDepth: 5,
