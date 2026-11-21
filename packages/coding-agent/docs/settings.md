@@ -52,6 +52,7 @@ See [Choose a Model](models.md) for model selection and thinking controls.
 | `goals` | object | see [Goals](goals.md#budgets) | `tokenBudget` (`30000000`), `maxTurns`, and `maxActiveMinutes` budgets of a Goal; `-1` for none. |
 | `experimental.cron` | boolean | `true` | Scheduled tasks: `/loop` and the `cron_create`, `cron_list`, `cron_delete`, and `loop_wakeup` tools. See [Schedule Prompts and Loops](scheduled-tasks.md). |
 | `experimental.cronRecurringMaxAgeDays` | number | `7` | Days until a recurring scheduled job expires; `0` for never. |
+| `tools.lspEnabled` | boolean | `false` | Turn on [LSP code intelligence](lsp.md) (experimental). Read from user settings only. |
 | `worktree.symlinkDirectories` | `string[]` | unset | Directories relative to the repository root to link into new [worktrees](worktrees.md), such as `node_modules`. |
 | `ui.hideBuiltinWorktreeIndicator` | boolean | `false` | Hide the active worktree in the footer. |
 | `webSearch` | object | unset | Search backend of `web_search`: `enabled`, `model`, `webExtractor`, `timeoutMs`, `maxPerSession`, and `allowedHosts`. See [Fetch and Search the Web](web-tools.md#settings). |
@@ -174,7 +175,7 @@ Resource paths in user settings resolve from the agent directory. Paths in proje
 
 Resource arrays support glob exclusions with `!pattern`, exact inclusion with `+path`, and exact exclusion with `-path`. Diffra loads resources listed in both user-level and project settings.
 
-The built-in extensions are named `builtin:mcp`, `builtin:llama.cpp`, `builtin:codemode`, `builtin:tool-search`, `builtin:todo`, `builtin:web-fetch`, `builtin:web-search`, `builtin:hooks`, `builtin:approval`, `builtin:agents`, `builtin:memory`, `builtin:goals`, `builtin:cron`, and `builtin:worktree` in `extensions`. They load by default; `-builtin:mcp` disables one. A `+builtin:<name>` or `-builtin:<name>` entry in project settings overrides the user setting. `diffra config` lists them under Built-in. `--no-extensions` disables them too, and `-e builtin:<name>` loads one explicitly.
+The built-in extensions are named `builtin:mcp`, `builtin:llama.cpp`, `builtin:codemode`, `builtin:tool-search`, `builtin:todo`, `builtin:web-fetch`, `builtin:web-search`, `builtin:hooks`, `builtin:approval`, `builtin:agents`, `builtin:memory`, `builtin:goals`, `builtin:cron`, `builtin:worktree`, and `builtin:lsp` in `extensions`. They load by default; `-builtin:mcp` disables one. A `+builtin:<name>` or `-builtin:<name>` entry in project settings overrides the user setting. `diffra config` lists them under Built-in. `--no-extensions` disables them too, and `-e builtin:<name>` loads one explicitly.
 
 ## Updates, telemetry, and warnings
 

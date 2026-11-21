@@ -401,6 +401,16 @@ const UiSettingsSchema = Type.Object({
 	),
 });
 
+const ToolsSettingsSchema = Type.Object({
+	lspEnabled: Type.Optional(
+		Type.Boolean({
+			description:
+				"Turn on LSP code intelligence (experimental): the lsp tool and the servers of the project's .lsp.json. Read from user settings only.",
+			default: false,
+		}),
+	),
+});
+
 const PackageSourceSchema = Type.Union(
 	[
 		Type.String({ description: "Load all resources from the package." }),
@@ -646,6 +656,7 @@ export const SettingsSchema = Type.Object(
 		experimental: Type.Optional(ExperimentalSettingsSchema),
 		worktree: Type.Optional(WorktreeSettingsSchema),
 		ui: Type.Optional(UiSettingsSchema),
+		tools: Type.Optional(ToolsSettingsSchema),
 		disableAllHooks: Type.Optional(Type.Boolean({ description: "Run no hooks.", default: false })),
 		permissions: Type.Optional(PermissionsSettingsSchema),
 		sessionDir: Type.Optional(

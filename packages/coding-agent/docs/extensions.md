@@ -2155,6 +2155,10 @@ diffra.registerToolRenderer((toolName, next) => {
 
 Return a copy of the effective settings, with global and project settings merged and overrides applied.
 
+### diffra.getGlobalSettings()
+
+Return a copy of the user's global settings alone. Use it for options a project must not be able to turn on, such as starting programs the repository names.
+
 <a id="persist-state"></a>
 
 ## State Management

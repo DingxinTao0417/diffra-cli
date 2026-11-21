@@ -6,6 +6,7 @@ import cronExtension from "./cron/index.ts";
 import goalsExtension from "./goals/index.ts";
 import hooksExtension from "./hooks/index.ts";
 import llamaExtension from "./llama/index.ts";
+import lspExtension from "./lsp/index.ts";
 import mcpExtension from "./mcp/index.ts";
 import memoryExtension from "./memory/index.ts";
 import todoExtension from "./todo/index.ts";
@@ -34,4 +35,5 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "goals", factory: goalsExtension, replaceable: true, builtin: true },
 	{ name: "cron", factory: cronExtension, replaceable: true, builtin: true },
 	{ name: "worktree", factory: worktreeExtension, replaceable: true, builtin: true },
+	{ name: "lsp", factory: lspExtension, replaceable: true, builtin: true },
 ];

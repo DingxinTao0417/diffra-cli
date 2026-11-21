@@ -52,6 +52,10 @@
               "path": "worktrees.md"
             },
             {
+              "title": "Use Language Servers",
+              "path": "lsp.md"
+            },
+            {
               "title": "Run Hooks on Events",
               "path": "hooks.md"
             },

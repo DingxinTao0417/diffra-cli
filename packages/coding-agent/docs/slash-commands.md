@@ -56,6 +56,7 @@ Review a session before exporting or sharing it. Sessions can contain prompts, t
 | `/forget <text>` | Delete auto-memory entries that match a description |
 | `/dream` | Consolidate auto memory now |
 | `/goal [<objective> \| set \| edit \| pause \| resume \| clear]` | Show, set, or control a [Goal](goals.md) the agent works toward across turns |
+| `/lsp` | List the [language servers](lsp.md) of the project and their status (when LSP is on) |
 | `/loop [interval] [prompt] \| list \| clear` | Run a prompt now and again on an interval or at the model's pace; see [Schedule Prompts and Loops](scheduled-tasks.md) |
 | `/plan [request]` | Enter plan mode, optionally sending a request; `/plan exit` returns to the previous mode |
 | `/reload` | Reload keybindings, extensions, skills, templates, themes, and context files |

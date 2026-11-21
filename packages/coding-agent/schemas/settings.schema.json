@@ -934,6 +934,16 @@
         }
       }
     },
+    "tools": {
+      "type": "object",
+      "properties": {
+        "lspEnabled": {
+          "type": "boolean",
+          "description": "Turn on LSP code intelligence (experimental): the lsp tool and the servers of the project's .lsp.json. Read from user settings only.",
+          "default": false
+        }
+      }
+    },
     "disableAllHooks": {
       "type": "boolean",
       "description": "Run no hooks.",
