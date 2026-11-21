@@ -25,7 +25,13 @@ export const AGENT_TOOL_NAME = "agent";
 export const TASK_STOP_TOOL_NAME = "task_stop";
 
 /** Tools a subagent never gets: they belong to the parent's conversation with the user. */
-const EXCLUDED_FROM_SUBAGENTS = new Set(["todo_write", "exit_plan_mode", TASK_STOP_TOOL_NAME]);
+const EXCLUDED_FROM_SUBAGENTS = new Set([
+	"todo_write",
+	"exit_plan_mode",
+	"get_goal",
+	"update_goal",
+	TASK_STOP_TOOL_NAME,
+]);
 
 const agentSchema = Type.Object(
 	{

@@ -40,6 +40,10 @@
               "path": "memory.md"
             },
             {
+              "title": "Work Toward a Goal",
+              "path": "goals.md"
+            },
+            {
               "title": "Run Hooks on Events",
               "path": "hooks.md"
             },

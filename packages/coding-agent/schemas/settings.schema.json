@@ -879,6 +879,24 @@
         }
       }
     },
+    "goals": {
+      "type": "object",
+      "properties": {
+        "tokenBudget": {
+          "type": "integer",
+          "description": "Tokens a Goal may spend before it winds down and stops, counted over its turns, foreground subagents, and verifier checks. -1 for none; at most 300,000,000.",
+          "default": 30000000
+        },
+        "maxTurns": {
+          "type": "integer",
+          "description": "Goal turns a Goal may run before it winds down and stops. -1 or unset for none; at most 10,000."
+        },
+        "maxActiveMinutes": {
+          "type": "integer",
+          "description": "Minutes a Goal may stay active before it winds down and stops. -1 or unset for none; at most 10,080 (one week)."
+        }
+      }
+    },
     "disableAllHooks": {
       "type": "boolean",
       "description": "Run no hooks.",

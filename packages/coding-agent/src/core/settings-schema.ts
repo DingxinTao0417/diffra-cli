@@ -348,6 +348,27 @@ const MemorySettingsSchema = Type.Object({
 	),
 });
 
+const GoalsSettingsSchema = Type.Object({
+	tokenBudget: Type.Optional(
+		Type.Integer({
+			description:
+				"Tokens a Goal may spend before it winds down and stops, counted over its turns, foreground subagents, and verifier checks. -1 for none; at most 300,000,000.",
+			default: SETTINGS_DEFAULTS.goals.tokenBudget,
+		}),
+	),
+	maxTurns: Type.Optional(
+		Type.Integer({
+			description: "Goal turns a Goal may run before it winds down and stops. -1 or unset for none; at most 10,000.",
+		}),
+	),
+	maxActiveMinutes: Type.Optional(
+		Type.Integer({
+			description:
+				"Minutes a Goal may stay active before it winds down and stops. -1 or unset for none; at most 10,080 (one week).",
+		}),
+	),
+});
+
 const PackageSourceSchema = Type.Union(
 	[
 		Type.String({ description: "Load all resources from the package." }),
@@ -589,6 +610,7 @@ export const SettingsSchema = Type.Object(
 		agents: Type.Optional(AgentsSettingsSchema),
 		hooks: Type.Optional(HooksSettingsSchema),
 		memory: Type.Optional(MemorySettingsSchema),
+		goals: Type.Optional(GoalsSettingsSchema),
 		disableAllHooks: Type.Optional(Type.Boolean({ description: "Run no hooks.", default: false })),
 		permissions: Type.Optional(PermissionsSettingsSchema),
 		sessionDir: Type.Optional(

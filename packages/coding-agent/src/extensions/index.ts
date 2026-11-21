@@ -2,6 +2,7 @@ import type { InlineExtension } from "../core/extensions/types.ts";
 import agentsExtension from "./agents/index.ts";
 import approvalExtension from "./approval/index.ts";
 import codemodeExtension from "./codemode/index.ts";
+import goalsExtension from "./goals/index.ts";
 import hooksExtension from "./hooks/index.ts";
 import llamaExtension from "./llama/index.ts";
 import mcpExtension from "./mcp/index.ts";
@@ -18,7 +19,7 @@ export const builtInExtensions: InlineExtension[] = [
 	// Not replaceable: approval modes guard every tool call, so another extension's `/plan` must not remove them.
 	{ name: "approval", factory: approvalExtension, builtin: true },
 	// Replaceable: an extension that registers `codemode`, `tool_search`, `todo_write`, `web_fetch`,
-	// `web_search`, `agent`, or `/mcp` (such as a third-party MCP extension) takes over instead of running
+	// `web_search`, `agent`, `/goal`, or `/mcp` (such as a third-party MCP extension) takes over instead of running
 	// alongside the built-in one.
 	{ name: "codemode", factory: codemodeExtension, replaceable: true, builtin: true },
 	{ name: "tool-search", factory: toolSearchExtension, replaceable: true, builtin: true },
@@ -28,4 +29,5 @@ export const builtInExtensions: InlineExtension[] = [
 	{ name: "web-search", factory: webSearchExtension, replaceable: true, builtin: true },
 	{ name: "agents", factory: agentsExtension, replaceable: true, builtin: true },
 	{ name: "memory", factory: memoryExtension, replaceable: true, builtin: true },
+	{ name: "goals", factory: goalsExtension, replaceable: true, builtin: true },
 ];

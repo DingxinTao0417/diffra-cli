@@ -63,6 +63,9 @@ export const SETTINGS_DEFAULTS = {
 		enableManagedAutoMemory: true,
 		enableManagedAutoDream: true,
 	},
+	goals: {
+		tokenBudget: 30_000_000,
+	},
 	agents: {
 		defaultBackground: true,
 		maxSubagentDepth: 5,
