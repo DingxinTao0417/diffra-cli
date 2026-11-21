@@ -1,6 +1,6 @@
 {
 	"name": "@diffra-ai/chord",
-	"version": "1.6.0",
+	"version": "0.1.0",
 	"description": "Object runtime for apps across processes: contracts, documents, a store, links, plugins with hot reload, HTTP, workers, web and terminal clients",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -170,8 +170,8 @@
 		"node": ">=22.19.0"
 	},
 	"dependencies": {
-		"@diffra-ai/schema": "1.6.0",
-		"@diffra-ai/telemetry": "1.6.0"
+		"@diffra-ai/schema": "0.1.0",
+		"@diffra-ai/telemetry": "0.1.0"
 	},
 	"peerDependencies": {
 		"esbuild": "^0.28.2",

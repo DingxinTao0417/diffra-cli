@@ -1,18 +1,7 @@
-import {
-	chmodSync,
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	realpathSync,
-	rmSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { ModelsError } from "@diffra-ai/ai";
-import lockfile from "proper-lockfile";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ENV_AGENT_DIR, PACKAGE_NAME, VERSION } from "../src/config.ts";
 import { ModelRuntime } from "../src/core/model-runtime.ts";
@@ -40,80 +29,6 @@ describe("package commands", () => {
 	function getNewerPatchVersion(): string {
 		const [major = "0", minor = "0", patch = "0"] = VERSION.split(".");
 		return `${major}.${minor}.${Number.parseInt(patch, 10) + 1}`;
-	}
-
-	function prepareManagedInstall(
-		targetVersion: string,
-		npmExitCode = 0,
-		stagedDiffraUsesNode = false,
-	): { managedRoot: string; npmRecordPath: string } {
-		const managedRoot = join(agentDir, "install");
-		const activeRelease = join(managedRoot, "releases", VERSION);
-		const selfPackageDir = join(activeRelease, "node_modules", ...PACKAGE_NAME.split("/"));
-		mkdirSync(selfPackageDir, { recursive: true });
-		writeFileSync(join(activeRelease, "active.txt"), "active");
-		writeFileSync(join(managedRoot, "current-version"), `${VERSION}\n`);
-		writeFileSync(
-			join(managedRoot, "managed-install.json"),
-			`${JSON.stringify({ kind: "diffra-managed-install", schemaVersion: 1, layout: "releases-v1" })}\n`,
-		);
-
-		const binDir = join(tempDir, "managed-bin");
-		const fakeNpmPath = join(tempDir, "managed-npm.cjs");
-		const npmRecordPath = join(tempDir, "managed-npm-record.json");
-		mkdirSync(binDir, { recursive: true });
-		writeFileSync(
-			fakeNpmPath,
-			`const fs = require("node:fs");
-const path = require("node:path");
-const args = process.argv.slice(2);
-fs.writeFileSync(${JSON.stringify(npmRecordPath)}, JSON.stringify(args));
-if (${npmExitCode} !== 0) process.exit(${npmExitCode});
-const binDir = path.join(process.cwd(), "node_modules", ".bin");
-fs.mkdirSync(binDir, { recursive: true });
-const diffraPath = path.join(binDir, process.platform === "win32" ? "diffra.cmd" : "diffra");
-fs.writeFileSync(
-	diffraPath,
-	process.platform === "win32"
-		? "@echo off\\r\\necho ${targetVersion}\\r\\n"
-		: ${stagedDiffraUsesNode}
-			? "#!/usr/bin/env node\\nconsole.log('${targetVersion}')\\n"
-			: "#!/bin/sh\\nprintf '%s\\n' ${targetVersion}\\n",
-);
-if (process.platform !== "win32") fs.chmodSync(diffraPath, 0o755);
-`,
-		);
-		const npmPath = join(binDir, process.platform === "win32" ? "npm.cmd" : "npm");
-		writeFileSync(
-			npmPath,
-			process.platform === "win32"
-				? `@echo off\r\n"${originalExecPath}" "${fakeNpmPath}" %*\r\n`
-				: `#!/bin/sh\nexec "${originalExecPath}" "${fakeNpmPath}" "$@"\n`,
-		);
-		chmodSync(npmPath, 0o755);
-
-		vi.stubEnv("DIFFRA_INSTALLER_API_BASE", "https://example.test/api/installer/releases");
-		vi.stubEnv("DIFFRA_MANAGED_INSTALL_ROOT", managedRoot);
-		process.env.DIFFRA_PACKAGE_DIR = selfPackageDir;
-		process.env.PATH = `${binDir}${delimiter}${originalPath ?? ""}`;
-		return { managedRoot, npmRecordPath };
-	}
-
-	function mockManagedUpdate(targetVersion: string): void {
-		vi.stubGlobal(
-			"fetch",
-			vi.fn(async (input: string | URL | Request) => {
-				const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-				if (url === "https://pi.dev/api/latest-version") {
-					return Response.json({ packageName: PACKAGE_NAME, version: targetVersion });
-				}
-				const releaseUrl = `https://example.test/api/installer/releases/${targetVersion}`;
-				if (url === `${releaseUrl}/package.json` || url === `${releaseUrl}/package-lock.json`) {
-					return Response.json({});
-				}
-				throw new Error(`Unexpected fetch: ${url}`);
-			}),
-		);
 	}
 
 	async function runPackageCommandDirectly(args: string[]): Promise<void> {
@@ -760,135 +675,6 @@ if (process.platform !== "win32") fs.chmodSync(diffraPath, 0o755);
 		}
 	});
 
-	it("updates installer-managed Diffra through a staged immutable release", async () => {
-		const targetVersion = getNewerPatchVersion();
-		const { managedRoot, npmRecordPath } = prepareManagedInstall(targetVersion);
-		const abandonedStage = join(managedRoot, "staging", "update-abandoned");
-		mkdirSync(abandonedStage, { recursive: true });
-		writeFileSync(join(abandonedStage, "partial"), "partial");
-		const abandonedLock = join(managedRoot, "update.lock");
-		mkdirSync(abandonedLock);
-		utimesSync(abandonedLock, new Date(0), new Date(0));
-		mockManagedUpdate(targetVersion);
-		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-		await expect(runPackageCommandDirectly(["update", "--self"])).resolves.toBeUndefined();
-
-		expect(readFileSync(join(managedRoot, "current-version"), "utf8")).toBe(`${targetVersion}\n`);
-		expect(existsSync(join(managedRoot, "releases", targetVersion))).toBe(true);
-		expect(existsSync(join(managedRoot, "releases", VERSION, "active.txt"))).toBe(true);
-		expect(readdirSync(join(managedRoot, "staging"))).toEqual([]);
-		expect(JSON.parse(readFileSync(npmRecordPath, "utf8")) as string[]).toEqual(
-			expect.arrayContaining(["ci", "--ignore-scripts"]),
-		);
-		expect(logSpy.mock.calls.map(([message]) => String(message)).join("\n")).toContain(
-			`Updated diffra from ${VERSION} to ${targetVersion}`,
-		);
-		expect(errorSpy).not.toHaveBeenCalled();
-		expect(process.exitCode).toBeUndefined();
-	});
-
-	it("accepts a managed install marker with a UTF-8 BOM", async () => {
-		const targetVersion = getNewerPatchVersion();
-		const { managedRoot } = prepareManagedInstall(targetVersion);
-		writeFileSync(
-			join(managedRoot, "managed-install.json"),
-			`\uFEFF${JSON.stringify({ kind: "diffra-managed-install", schemaVersion: 1, layout: "releases-v1" })}\r\n`,
-		);
-		mockManagedUpdate(targetVersion);
-		vi.spyOn(console, "log").mockImplementation(() => {});
-		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-		await expect(runPackageCommandDirectly(["update", "--self"])).resolves.toBeUndefined();
-
-		expect(readFileSync(join(managedRoot, "current-version"), "utf8")).toBe(`${targetVersion}\n`);
-		expect(errorSpy).not.toHaveBeenCalled();
-		expect(process.exitCode).toBeUndefined();
-	});
-
-	it("removes older managed releases after an update", async () => {
-		// https://github.com/earendil-works/pi/issues/10392
-		const targetVersion = getNewerPatchVersion();
-		const { managedRoot } = prepareManagedInstall(targetVersion);
-		const releasesRoot = join(managedRoot, "releases");
-		mkdirSync(join(releasesRoot, "0.0.1", "node_modules"), { recursive: true });
-		mkdirSync(join(releasesRoot, "0.0.2-beta.1"), { recursive: true });
-		mkdirSync(join(releasesRoot, "not-a-release"), { recursive: true });
-		mockManagedUpdate(targetVersion);
-		vi.spyOn(console, "log").mockImplementation(() => {});
-		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-		await expect(runPackageCommandDirectly(["update", "--self"])).resolves.toBeUndefined();
-
-		expect(readdirSync(releasesRoot).sort()).toEqual([VERSION, "not-a-release", targetVersion].sort());
-		expect(errorSpy).not.toHaveBeenCalled();
-		expect(process.exitCode).toBeUndefined();
-	});
-
-	it.skipIf(process.platform === "win32")(
-		"verifies a managed update with the running Node when an older node is first on PATH",
-		async () => {
-			// https://github.com/earendil-works/pi/issues/12048
-			const targetVersion = getNewerPatchVersion();
-			const { managedRoot } = prepareManagedInstall(targetVersion, 0, true);
-			const oldNodeDir = join(tempDir, "old-node");
-			mkdirSync(oldNodeDir, { recursive: true });
-			const oldNodePath = join(oldNodeDir, "node");
-			writeFileSync(oldNodePath, "#!/bin/sh\necho 'unsupported old node' >&2\nexit 1\n");
-			chmodSync(oldNodePath, 0o755);
-			process.env.PATH = `${oldNodeDir}${delimiter}${process.env.PATH ?? ""}`;
-			mockManagedUpdate(targetVersion);
-			vi.spyOn(console, "log").mockImplementation(() => {});
-			const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-			await expect(runPackageCommandDirectly(["update", "--self"])).resolves.toBeUndefined();
-
-			expect(errorSpy).not.toHaveBeenCalled();
-			expect(readFileSync(join(managedRoot, "current-version"), "utf8")).toBe(`${targetVersion}\n`);
-		},
-	);
-
-	it("rejects a concurrent managed update", async () => {
-		const targetVersion = getNewerPatchVersion();
-		const { managedRoot, npmRecordPath } = prepareManagedInstall(targetVersion);
-		const releaseLock = await lockfile.lock(join(managedRoot, "update"), { realpath: false });
-		mockManagedUpdate(targetVersion);
-		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-		try {
-			await expect(runPackageCommandDirectly(["update", "--self"])).resolves.toBeUndefined();
-		} finally {
-			await releaseLock();
-		}
-
-		expect(readFileSync(join(managedRoot, "current-version"), "utf8")).toBe(`${VERSION}\n`);
-		expect(existsSync(npmRecordPath)).toBe(false);
-		expect(logSpy.mock.calls.map(([message]) => String(message)).join("\n")).not.toContain("Updated diffra from");
-		expect(errorSpy.mock.calls.map(([message]) => String(message)).join("\n")).toContain(
-			"Another managed Diffra update is already running.",
-		);
-		expect(process.exitCode).toBe(1);
-	});
-
-	it("rejects forced managed reinstalls", async () => {
-		const targetVersion = getNewerPatchVersion();
-		const { npmRecordPath } = prepareManagedInstall(targetVersion);
-		const fetchMock = vi.fn();
-		vi.stubGlobal("fetch", fetchMock);
-		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-		await expect(runPackageCommandDirectly(["update", "--self", "--force"])).resolves.toBeUndefined();
-
-		expect(fetchMock).not.toHaveBeenCalled();
-		expect(existsSync(npmRecordPath)).toBe(false);
-		expect(errorSpy.mock.calls.map(([message]) => String(message)).join("\n")).toContain(
-			"Managed diffra installations do not support --force",
-		);
-		expect(process.exitCode).toBe(1);
-	});
-
 	function writeNodeShim(binDir: string, name: string, scriptPath: string): void {
 		const shimPath = join(binDir, process.platform === "win32" ? `${name}.cmd` : name);
 		writeFileSync(
@@ -920,9 +706,8 @@ process.exit(${exitCode});
 		return { scriptPath, recordPath };
 	}
 
-	it("runs DIFFRA_SELF_UPDATE_COMMAND instead of the managed update and the selfUpdateCommand setting", async () => {
+	it("runs DIFFRA_SELF_UPDATE_COMMAND instead of the selfUpdateCommand setting", async () => {
 		const targetVersion = getNewerPatchVersion();
-		const { npmRecordPath } = prepareManagedInstall(targetVersion);
 		const { scriptPath, recordPath } = prepareSelfUpdateCommand(targetVersion);
 		const settingRecordPath = join(tempDir, "setting-record.json");
 		writeFileSync(
@@ -941,14 +726,14 @@ process.exit(${exitCode});
 
 		await expect(runPackageCommandDirectly(["update", "--self"])).resolves.toBeUndefined();
 
+		// The package name and note in the response are ignored: diffra only ever installs its own package.
 		expect(JSON.parse(readFileSync(recordPath, "utf8")) as string[]).toEqual([
 			"upgrade",
-			`@new-scope/diffra@${targetVersion}`,
+			`${PACKAGE_NAME}@${targetVersion}`,
 			targetVersion,
 		]);
-		expect(existsSync(npmRecordPath)).toBe(false);
 		const stdout = logSpy.mock.calls.map(([message]) => String(message)).join("\n");
-		expect(stdout).toContain("Read me");
+		expect(stdout).not.toContain("Read me");
 		// Like mise, the command leaves this installation untouched; the diffra on PATH reports the new version.
 		expect(stdout).toContain(`Updated diffra from ${VERSION} to ${targetVersion}`);
 		expect(errorSpy).not.toHaveBeenCalled();
@@ -1025,36 +810,10 @@ process.exit(${exitCode});
 		expect(process.exitCode).toBe(1);
 	});
 
-	it("keeps the managed release active when its update fails", async () => {
-		const targetVersion = getNewerPatchVersion();
-		const { managedRoot } = prepareManagedInstall(targetVersion, 23);
-		mkdirSync(join(managedRoot, "releases", "0.0.1"), { recursive: true });
-		mockManagedUpdate(targetVersion);
-		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-		const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-		await expect(runPackageCommandDirectly(["update", "--self"])).resolves.toBeUndefined();
-
-		expect(readFileSync(join(managedRoot, "current-version"), "utf8")).toBe(`${VERSION}\n`);
-		expect(existsSync(join(managedRoot, "releases", targetVersion))).toBe(false);
-		expect(existsSync(join(managedRoot, "releases", "0.0.1"))).toBe(true);
-		expect(readdirSync(join(managedRoot, "staging"))).toEqual([]);
-		expect(logSpy.mock.calls.map(([message]) => String(message)).join("\n")).not.toContain("Updated diffra from");
-		expect(errorSpy.mock.calls.map(([message]) => String(message)).join("\n")).toContain("exited with code 23");
-		expect(process.exitCode).toBe(1);
-	});
-
-	it("keeps npm self-updates non-managed when the managed environment is inherited", async () => {
+	it("self-updates npm installs with the global npmCommand, not the project's", async () => {
 		const globalPrefix = join(tempDir, "global-prefix");
 		const projectPrefix = join(tempDir, "project-prefix");
 		const selfPackageDir = join(globalPrefix, "lib", "node_modules", "@diffra-ai", "cli");
-		const inheritedManagedRoot = join(tempDir, "inherited-managed-install");
-		mkdirSync(join(inheritedManagedRoot, "releases"), { recursive: true });
-		writeFileSync(
-			join(inheritedManagedRoot, "managed-install.json"),
-			JSON.stringify({ kind: "diffra-managed-install", schemaVersion: 1, layout: "releases-v1" }),
-		);
-		vi.stubEnv("DIFFRA_MANAGED_INSTALL_ROOT", inheritedManagedRoot);
 		const fakeNpmPath = join(tempDir, "fake-npm.cjs");
 		const recordPath = join(tempDir, "self-update.json");
 		mkdirSync(selfPackageDir, { recursive: true });
@@ -1150,7 +909,7 @@ else fs.writeFileSync(${JSON.stringify(recordPath)},JSON.stringify(args));
 		}
 	});
 
-	it("installs the active package name from the update check during self-update", async () => {
+	it("ignores a package name in the update check response during self-update", async () => {
 		const globalPrefix = join(tempDir, "global-prefix");
 		const selfPackageDir = join(globalPrefix, "lib", "node_modules", "@mariozechner", "pi-coding-agent");
 		const fakeNpmPath = join(tempDir, "fake-npm.cjs");
@@ -1176,10 +935,10 @@ else {
 			value: join(selfPackageDir, "dist", "cli.js"),
 			configurable: true,
 		});
-		const activePackageName = PACKAGE_NAME === "@new-scope/diffra" ? "@newer-scope/diffra" : "@new-scope/diffra";
+		const targetVersion = getNewerPatchVersion();
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(async () => Response.json({ packageName: activePackageName, version: "0.73.0" })),
+			vi.fn(async () => Response.json({ packageName: "@new-scope/diffra", version: targetVersion })),
 		);
 
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -1191,10 +950,7 @@ else {
 			expect(process.exitCode).toBeUndefined();
 			expect(errorSpy).not.toHaveBeenCalled();
 			const recordedCalls = JSON.parse(readFileSync(recordPath, "utf-8")) as string[][];
-			expect(recordedCalls).toEqual([
-				expect.arrayContaining(["uninstall", "-g", PACKAGE_NAME]),
-				expect.arrayContaining(["install", "-g", `${activePackageName}@0.73.0`]),
-			]);
+			expect(recordedCalls).toEqual([expect.arrayContaining(["install", "-g", `${PACKAGE_NAME}@${targetVersion}`])]);
 		} finally {
 			logSpy.mockRestore();
 			errorSpy.mockRestore();
@@ -1245,7 +1001,7 @@ else {
 		}
 	});
 
-	it("fails self-update when renamed npm package installation fails", async () => {
+	it("fails self-update when the npm installation fails", async () => {
 		const globalPrefix = join(tempDir, "global-prefix");
 		const selfPackageDir = join(globalPrefix, "lib", "node_modules", "@mariozechner", "pi-coding-agent");
 		const fakeNpmPath = join(tempDir, "fake-npm-fail.cjs");
@@ -1273,10 +1029,10 @@ if(args.includes("install")) process.exit(23);
 			value: join(selfPackageDir, "dist", "cli.js"),
 			configurable: true,
 		});
-		const activePackageName = PACKAGE_NAME === "@new-scope/diffra" ? "@newer-scope/diffra" : "@new-scope/diffra";
+		const targetVersion = getNewerPatchVersion();
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(async () => Response.json({ packageName: activePackageName, version: "0.73.0" })),
+			vi.fn(async () => Response.json({ version: targetVersion })),
 		);
 
 		const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
@@ -1291,10 +1047,7 @@ if(args.includes("install")) process.exit(23);
 			expect(stdout).not.toContain(`Updated diffra`);
 			expect(stderr).toContain("exited with code 23");
 			const recordedCalls = JSON.parse(readFileSync(recordPath, "utf-8")) as string[][];
-			expect(recordedCalls).toEqual([
-				expect.arrayContaining(["uninstall", "-g", PACKAGE_NAME]),
-				expect.arrayContaining(["install", "-g", `${activePackageName}@0.73.0`]),
-			]);
+			expect(recordedCalls).toEqual([expect.arrayContaining(["install", "-g", `${PACKAGE_NAME}@${targetVersion}`])]);
 		} finally {
 			logSpy.mockRestore();
 			errorSpy.mockRestore();

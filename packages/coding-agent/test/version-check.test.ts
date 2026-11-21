@@ -42,13 +42,13 @@ describe("version checks", () => {
 		await expect(checkForNewDiffraVersion("1.2.2")).resolves.toEqual({ version: "1.2.3" });
 	});
 
-	it("uses the pi.dev version check api with a diffra user agent", async () => {
+	it("reads the latest version of the CLI package from the npm registry", async () => {
 		const fetchMock = vi.fn(async () => Response.json({ version: "1.2.4" }));
 		vi.stubGlobal("fetch", fetchMock);
 
 		await expect(getLatestDiffraVersion("1.2.3")).resolves.toBe("1.2.4");
 		expect(fetchMock).toHaveBeenCalledWith(
-			"https://pi.dev/api/latest-version",
+			"https://registry.npmjs.org/@diffra-ai/cli/latest",
 			expect.objectContaining({
 				headers: expect.objectContaining({
 					"User-Agent": expect.stringMatching(/^pi\/1\.2\.3 /),
@@ -89,26 +89,13 @@ describe("version checks", () => {
 		expect(formatVersionCheckError(error)).toBe("fetch failed (ETIMEDOUT, ENETUNREACH)");
 	});
 
-	it("returns the active package metadata from the version check api", async () => {
+	it("returns only the version, so a response cannot switch the package being installed", async () => {
 		const fetchMock = vi.fn(async () =>
-			Response.json({
-				packageName: "@new-scope/diffra",
-				version: "1.2.4",
-			}),
+			Response.json({ name: "@diffra-ai/cli", packageName: "@new-scope/diffra", note: "Read me", version: "1.2.4" }),
 		);
 		vi.stubGlobal("fetch", fetchMock);
 
-		await expect(getLatestDiffraRelease("1.2.3")).resolves.toEqual({
-			packageName: "@new-scope/diffra",
-			version: "1.2.4",
-		});
-	});
-
-	it("returns update notes from the version check api", async () => {
-		const fetchMock = vi.fn(async () => Response.json({ note: " **Read this** ", version: "1.2.4" }));
-		vi.stubGlobal("fetch", fetchMock);
-
-		await expect(getLatestDiffraRelease("1.2.3")).resolves.toEqual({ note: "**Read this**", version: "1.2.4" });
+		await expect(getLatestDiffraRelease("1.2.3")).resolves.toEqual({ version: "1.2.4" });
 	});
 
 	it("skips automatic api calls when version checks are disabled", async () => {

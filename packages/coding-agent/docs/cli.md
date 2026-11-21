@@ -292,7 +292,7 @@ If a wrapper or another package manager provides Diffra, set `DIFFRA_SELF_UPDATE
 export DIFFRA_SELF_UPDATE_COMMAND="mise use -g npm:{packageName}@{version}"
 ```
 
-`diffra update` runs it only when pi.dev has a newer release, replacing `{packageName}`, `{version}`, and `{installSpec}` (`{packageName}@{version}`) with that release. The value is split on spaces. For arguments with spaces, use the `selfUpdateCommand` setting in `~/.diffra/agent/settings.json` instead, an argv array such as `["nix", "profile", "upgrade", "diffra"]`.
+`diffra update` runs it only when the npm registry has a newer release, replacing `{packageName}`, `{version}`, and `{installSpec}` (`{packageName}@{version}`) with that release. The value is split on spaces. For arguments with spaces, use the `selfUpdateCommand` setting in `~/.diffra/agent/settings.json` instead, an argv array such as `["nix", "profile", "upgrade", "diffra"]`.
 
 ### Aliases and command options
 

@@ -1,6 +1,6 @@
 {
 	"name": "@diffra-ai/codemode",
-	"version": "1.6.0",
+	"version": "0.1.0",
 	"description": "Sandboxed JavaScript execution where the only capability is calling injected tools",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -56,7 +56,7 @@
 		"cloudflare",
 		"durable-objects"
 	],
-	"author": "Earendil Works",
+	"author": "DingxinTao0417",
 	"license": "MIT",
 	"repository": {
 		"type": "git",

@@ -82,9 +82,9 @@ These variables are read by Diffra itself:
 | `DIFFRA_CODING_AGENT_SESSION_DIR` | Override session storage; overridden by `--session-dir` |
 | `DIFFRA_PACKAGE_DIR` | Override the package directory, useful for Nix/Guix store paths |
 | `DIFFRA_OFFLINE` | Disable automatic network activity, including model catalog refreshes |
-| `DIFFRA_SKIP_VERSION_CHECK` | Disable the `pi.dev` latest-version request |
+| `DIFFRA_SKIP_VERSION_CHECK` | Disable the npm registry latest-version request |
 | `DIFFRA_SELF_UPDATE_COMMAND` | Command `diffra update` runs to update Diffra itself, split on whitespace, with `{packageName}`, `{version}`, and `{installSpec}` placeholders. Takes precedence over the `selfUpdateCommand` setting. See [Custom update command](cli.md#custom-update-command) |
-| `DIFFRA_TELEMETRY` | Override install/update telemetry and provider attribution headers: `1`/`true`/`yes` or `0`/`false`/`no` |
+| `DIFFRA_TELEMETRY` | Override provider attribution headers: `1`/`true`/`yes` or `0`/`false`/`no` |
 | `DIFFRA_CODEMODE_MAX_WORKERS` | Maximum codemode workers alive at once across all sessions in the process; default `2`. Each worker's script may use up to 256 MB. Raise it when one process runs several sessions, such as in-process subagents. Further scripts wait for a free worker. See [Codemode](codemode.md) |
 | `DIFFRA_CACHE_RETENTION` | Set to `long` for extended provider prompt caching where supported |
 | `DIFFRA_SHARE_VIEWER_URL` | Override the base URL used by `/share` |

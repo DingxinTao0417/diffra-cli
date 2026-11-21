@@ -14,6 +14,7 @@ import {
 } from "@diffra-ai/tui";
 import { theme } from "../theme/theme.ts";
 import { ARMIN_HEIGHT, ARMIN_WIDTH, isArminPixel } from "./armin.ts";
+import { DIFFRA_LOGO_HEIGHT, DIFFRA_LOGO_WIDTH, diffraLogoPixel } from "./diffra-logo.ts";
 import { formatKeyText } from "./keybinding-hints.ts";
 
 /**
@@ -25,7 +26,7 @@ import { formatKeyText } from "./keybinding-hints.ts";
  * Armin grows out of a speck at the center; the dust spreads out from the center.
  *
  * The blocks are ray cast per braille dot. A braille cell holds 2x4 roughly square dots, so one pixel of a
- * half-block bitmap is exactly 2x2 dots, and the header logo (4x2 cells) is 8x8 dots when it lifts off.
+ * half-block bitmap is exactly 2x2 dots, and the header logo (47x5 cells) is 94x20 dots when it lifts off.
  */
 
 type Rgb = readonly [number, number, number];
@@ -129,17 +130,19 @@ function createModel(
 	};
 }
 
-const CORAL: Rgb = [228, 138, 122];
-const BLUE: Rgb = [79, 142, 179];
-const YELLOW: Rgb = [234, 182, 93];
-const DIFFRA_LOGO_PIXELS = ["ccc.", "b.c.", "bb.y", "b..y"];
-const DIFFRA_LOGO_COLORS: Record<string, Rgb> = { c: CORAL, b: BLUE, y: YELLOW };
+function diffraLogoRgb(column: number, row: number): Rgb | undefined {
+	const color = diffraLogoPixel(column, row);
+	if (!color) return undefined;
+	const { r, g, b } = colorToRgb(color);
+	return [Math.round(r), Math.round(g), Math.round(b)];
+}
 
 function diffraLogoModel(origin: { column: number; row: number }): Model {
-	return createModel(4, 4, (column, row) => DIFFRA_LOGO_COLORS[DIFFRA_LOGO_PIXELS[row]![column]!], {
-		cameraDistance: 10,
-		widthShare: 0.35,
-		puzzleMoves: (random) => (random < 0.4 ? 2 : 1),
+	return createModel(DIFFRA_LOGO_WIDTH, DIFFRA_LOGO_HEIGHT, diffraLogoRgb, {
+		// Far enough that the perspective stays mild for a wordmark about 47 blocks wide.
+		cameraDistance: 80,
+		widthShare: 0.6,
+		puzzleMoves: (random, blockCount) => Math.round(blockCount * (0.03 + random * 0.04)),
 		origin,
 	});
 }

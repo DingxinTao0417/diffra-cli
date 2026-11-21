@@ -1,6 +1,6 @@
 {
 	"name": "@diffra-ai/schema",
-	"version": "1.6.0",
+	"version": "0.1.0",
 	"description": "JSON Schema validation without eval: drafts 2020-12 and 7, compiled into plain closures",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -37,7 +37,7 @@
 		"validator",
 		"csp"
 	],
-	"author": "Earendil Works",
+	"author": "DingxinTao0417",
 	"license": "MIT",
 	"repository": {
 		"type": "git",

@@ -298,7 +298,7 @@ export const SettingsSchema = Type.Object(
 		),
 		enableInstallTelemetry: Type.Optional(
 			Type.Boolean({
-				description: "Send an anonymous version and update ping after changelog-detected updates.",
+				description: "Send attribution headers that identify diffra as a CLI agent to selected providers.",
 				default: SETTINGS_DEFAULTS.enableInstallTelemetry,
 			}),
 		),

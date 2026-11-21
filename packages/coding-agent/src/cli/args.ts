@@ -466,7 +466,7 @@ ${chalk.bold("Environment Variables:")}
   DIFFRA_PACKAGE_DIR                   - Override package directory (for Nix/Guix store paths)
   DIFFRA_OFFLINE                       - Disable startup network operations when set to 1/true/yes
   DIFFRA_SELF_UPDATE_COMMAND           - Command diffra update runs to update diffra itself ({packageName}, {version}, {installSpec})
-  DIFFRA_TELEMETRY                     - Override install telemetry when set to 1/true/yes or 0/false/no
+  DIFFRA_TELEMETRY                     - Override provider attribution headers when set to 1/true/yes or 0/false/no
   DIFFRA_SHARE_VIEWER_URL              - Base URL for /share command (default: https://pi.dev/session/)
 
 ${chalk.bold("Built-in Tool Names:")}

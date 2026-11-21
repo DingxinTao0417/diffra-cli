@@ -1,6 +1,6 @@
 {
 	"name": "@diffra-ai/mcp",
-	"version": "1.6.0",
+	"version": "0.1.0",
 	"description": "Standalone Model Context Protocol client for diffra and other applications",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -40,7 +40,7 @@
 		"model-context-protocol",
 		"client"
 	],
-	"author": "Earendil Works",
+	"author": "DingxinTao0417",
 	"license": "MIT",
 	"repository": {
 		"type": "git",

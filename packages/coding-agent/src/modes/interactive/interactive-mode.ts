@@ -124,7 +124,6 @@ import {
 import type { FullscreenExitOutput, TuiMode } from "../../core/settings-manager.ts";
 import { BUILTIN_SLASH_COMMANDS } from "../../core/slash-commands.ts";
 import { getSourcePackageKey, type SourceInfo } from "../../core/source-info.ts";
-import { isInstallTelemetryEnabled } from "../../core/telemetry.ts";
 import { withBuiltInRenderers } from "../../core/tools/renderers/index.ts";
 import type { TruncationResult } from "../../core/tools/truncate.ts";
 import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../../core/trust-manager.ts";
@@ -133,7 +132,6 @@ import { addMcpServerConfig } from "../../extensions/mcp/config.ts";
 import { getChangelogPath, getNewEntries, normalizeChangelogLinks, parseChangelog } from "../../utils/changelog.ts";
 import { copyToClipboard, readClipboardFilePaths, readClipboardText } from "../../utils/clipboard.ts";
 import { extensionForImageMimeType, readClipboardImage } from "../../utils/clipboard-image.ts";
-import { getDiffraUserAgent } from "../../utils/diffra-user-agent.ts";
 import { flushStdout } from "../../utils/flush-stdout.ts";
 import { parseGitUrl } from "../../utils/git.ts";
 import { ensurePngTranscoder } from "../../utils/image-convert.ts";
@@ -153,7 +151,15 @@ import { CompactionSummaryMessageComponent } from "./components/compaction-summa
 import { CustomEditor } from "./components/custom-editor.ts";
 import { CustomEntryComponent } from "./components/custom-entry.ts";
 import { CustomMessageComponent } from "./components/custom-message.ts";
-import { diffraLogoLines, diffraWordmark, supportsDiffraLogo } from "./components/diffra-logo.ts";
+import {
+	DIFFRA_LOGO_LINES,
+	DIFFRA_LOGO_SWEEP_MS,
+	DIFFRA_LOGO_WIDTH,
+	diffraBrandText,
+	diffraLogoLines,
+	diffraWordmark,
+	supportsDiffraLogo,
+} from "./components/diffra-logo.ts";
 import { DynamicBorder } from "./components/dynamic-border.ts";
 import { EarendilAnnouncementComponent } from "./components/earendil-announcement.ts";
 import { playArmin3d, playDiffraLogo3d } from "./components/easter-egg-3d.lazy.ts";
@@ -264,13 +270,121 @@ class ExpandableText extends ThemedText implements Expandable {
 	}
 }
 
-/** The built-in header. Clicking its logo (the first two lines, after one column of padding) plays an easter egg. */
-class BuiltInHeader extends ExpandableText {
+/** Narrower terminals show the one-line wordmark instead of the logo. */
+const MIN_LOGO_TERMINAL_WIDTH = 80;
+const LOGO_SWEEP_FRAME_MS = 50;
+
+export interface HeaderLayout {
+	/** Whether the logo is shown; otherwise the header starts with the one-line wordmark. */
+	logo: boolean;
+	/** Width available to the header's text, without padding. */
+	width: number;
+	/** Time into the startup sweep across the logo, or undefined when it is not playing. */
+	sweepMs: number | undefined;
+}
+
+/**
+ * The start of the startup header. The logo stands alone; after a blank line `version` in the brand violet and the
+ * hints follow, packed onto as few lines as fit when `separator` is inline, one per line when it is "\n". Without the
+ * logo, a "DIFFRA vX" line comes first and the hints follow, joined with `separator`.
+ */
+export function formatHeaderLead(
+	layout: HeaderLayout,
+	version: string,
+	hints: readonly string[],
+	separator: string,
+): string {
+	if (!layout.logo) return `${diffraWordmark()} ${theme.fg("dim", version)}\n${hints.join(separator)}`;
+	const items = [diffraBrandText(version), ...hints];
+	const info = separator === "\n" ? items : packOntoLines(items, separator, layout.width);
+	return [...diffraLogoLines(layout.sweepMs), "", ...info].join("\n");
+}
+
+/** Joins `items` with `separator` into as few lines as fit in `width`, never splitting an item. */
+function packOntoLines(items: readonly string[], separator: string, width: number): string[] {
+	const lines: string[] = [];
+	let line = "";
+	for (const item of items) {
+		const joined = line ? `${line}${separator}${item}` : item;
+		if (line && visibleWidth(joined) > width) {
+			lines.push(line);
+			line = item;
+		} else {
+			line = joined;
+		}
+	}
+	if (line) lines.push(line);
+	return lines;
+}
+
+/**
+ * The built-in header. When the terminal is wide enough, it starts with the logo (after one column of padding), sweeps
+ * a highlight across it once, and plays an easter egg when the logo is clicked.
+ */
+export class BuiltInHeader extends ExpandableText {
 	onLogoClick: ((column: number, row: number) => void) | undefined;
+	/** Requests a render for each frame of the startup sweep. */
+	requestSweepFrame: (() => void) | undefined;
+	private readonly layout: HeaderLayout;
+	private readonly logoSupported: boolean;
+	private readonly paddingLeft: number;
+	private sweepPlayed = false;
+
+	constructor(
+		getCollapsedText: (layout: HeaderLayout) => string,
+		getExpandedText: (layout: HeaderLayout) => string,
+		logoSupported: boolean,
+		expanded: boolean,
+		paddingX: number,
+		paddingY: number,
+	) {
+		const layout: HeaderLayout = { logo: false, width: 0, sweepMs: undefined };
+		super(
+			() => getCollapsedText(layout),
+			() => getExpandedText(layout),
+			expanded,
+			paddingX,
+			paddingY,
+		);
+		this.layout = layout;
+		this.logoSupported = logoSupported;
+		this.paddingLeft = paddingX;
+	}
+
+	override render(width: number): readonly string[] {
+		const logo = this.logoSupported && width >= MIN_LOGO_TERMINAL_WIDTH;
+		const textWidth = Math.max(0, width - this.paddingLeft * 2);
+		if (logo !== this.layout.logo || textWidth !== this.layout.width) {
+			this.layout.logo = logo;
+			this.layout.width = textWidth;
+			this.invalidate();
+		}
+		if (logo && !this.sweepPlayed && this.requestSweepFrame) this.playSweep(this.requestSweepFrame);
+		return super.render(width);
+	}
+
+	private playSweep(requestFrame: () => void): void {
+		this.sweepPlayed = true;
+		const start = Date.now();
+		this.layout.sweepMs = 0;
+		const timer = setInterval(() => {
+			const elapsed = Date.now() - start;
+			this.layout.sweepMs = elapsed < DIFFRA_LOGO_SWEEP_MS ? elapsed : undefined;
+			if (this.layout.sweepMs === undefined) clearInterval(timer);
+			this.invalidate();
+			requestFrame();
+		}, LOGO_SWEEP_FRAME_MS);
+		timer.unref?.();
+	}
 
 	handleMouse(event: TuiMouseEvent): TuiMouseEventResult | undefined {
-		if (event.type !== "click" || event.y > 1 || event.x < 1 || event.x > 4 || !this.onLogoClick) return undefined;
-		this.onLogoClick(event.screenX - event.x + 1, event.screenY - event.y);
+		const onLogo =
+			this.layout.logo &&
+			event.y < DIFFRA_LOGO_LINES &&
+			event.x >= this.paddingLeft &&
+			event.x < this.paddingLeft + DIFFRA_LOGO_WIDTH;
+		if (event.type !== "click" || !onLogo || !this.onLogoClick) return undefined;
+		this.onLogoClick(event.screenX - event.x + this.paddingLeft, event.screenY - event.y);
 		return { handled: true };
 	}
 }
@@ -1102,71 +1216,60 @@ export class InteractiveMode {
 
 		// Add header with keybindings from config (unless silenced)
 		if (this.shouldShowStartupHeader()) {
-			const showDetails = this.shouldShowStartupDetails();
-			// Built on demand so the header follows theme changes. The logo's first line carries the version,
-			// its second line the first line of key hints. Terminals that cannot render the logo get a
-			// "Diffra vX" line instead, with the key hints below it.
+			// Built on demand so the header follows theme changes and the terminal width (see formatHeaderLead).
 			const showLogo = supportsDiffraLogo();
-			const withLogo = (hints: string) => {
-				if (!showLogo) return `${diffraWordmark()} ${theme.fg("dim", `v${this.version}`)}\n${hints}`;
-				const [top, bottom] = diffraLogoLines();
-				return `${top} ${theme.fg("dim", `v${this.version}`)}\n${bottom} ${hints}`;
-			};
+			const version = `v${this.version}`;
 
 			// Build startup instructions using keybinding hint helpers
 			const hint = (keybinding: AppKeybinding, description: string) => keyHint(keybinding, description);
 
-			const expandedInstructions = () =>
-				[
-					hint("app.interrupt", "to interrupt"),
-					hint("app.clear", "to clear"),
-					rawKeyHint(`${keyText("app.clear")} twice`, "to exit"),
-					hint("app.exit", "to exit (empty)"),
-					hint("app.suspend", "to suspend"),
-					keyHint("tui.editor.deleteToLineEnd", "to delete to end"),
-					hint("app.thinking.cycle", "to cycle thinking level"),
-					rawKeyHint(
-						`${keyText("app.model.cycleForward")}/${keyText("app.model.cycleBackward")}`,
-						"to cycle models",
-					),
-					hint("app.model.select", "to select model"),
-					hint("app.tools.expand", "to expand tools"),
-					hint("app.thinking.toggle", "to expand thinking"),
-					hint("app.editor.external", "for external editor"),
-					rawKeyHint("/", "for commands"),
-					rawKeyHint("!", "to run bash"),
-					rawKeyHint("!!", "to run bash (no context)"),
-					hint("app.message.followUp", "to queue follow-up"),
-					hint("app.message.dequeue", "to edit all queued messages"),
-					hint("app.clipboard.pasteImage", "to paste files on macOS, images, or text"),
-					rawKeyHint("drop files", "to attach"),
-				].join("\n");
-			const compactInstructions = () =>
-				[
-					hint("app.interrupt", "interrupt"),
-					rawKeyHint(`${keyText("app.clear")}/${keyText("app.exit")}`, "clear/exit"),
-					rawKeyHint("/", "commands"),
-					rawKeyHint("!", "bash"),
-					hint("app.tools.expand", "more"),
-				].join(theme.fg("muted", " · "));
-			const compactOnboarding = () =>
-				theme.fg(
-					"dim",
-					`Press ${keyText("app.tools.expand")} to show full startup help${showDetails ? " and loaded resources" : ""}.`,
-				);
+			const expandedInstructions = () => [
+				hint("app.interrupt", "to interrupt"),
+				hint("app.clear", "to clear"),
+				rawKeyHint(`${keyText("app.clear")} twice`, "to exit"),
+				hint("app.exit", "to exit (empty)"),
+				hint("app.suspend", "to suspend"),
+				keyHint("tui.editor.deleteToLineEnd", "to delete to end"),
+				hint("app.thinking.cycle", "to cycle thinking level"),
+				rawKeyHint(`${keyText("app.model.cycleForward")}/${keyText("app.model.cycleBackward")}`, "to cycle models"),
+				hint("app.model.select", "to select model"),
+				hint("app.tools.expand", "to expand tools"),
+				hint("app.thinking.toggle", "to expand thinking"),
+				hint("app.editor.external", "for external editor"),
+				rawKeyHint("/", "for commands"),
+				rawKeyHint("!", "to run bash"),
+				rawKeyHint("!!", "to run bash (no context)"),
+				hint("app.message.followUp", "to queue follow-up"),
+				hint("app.message.dequeue", "to edit all queued messages"),
+				hint("app.clipboard.pasteImage", "to paste files on macOS, images, or text"),
+				rawKeyHint("drop files", "to attach"),
+			];
+			const compactSeparator = theme.fg("muted", " · ");
+			const compactInstructions = () => [
+				hint("app.interrupt", "interrupt"),
+				rawKeyHint(`${keyText("app.clear")}/${keyText("app.exit")}`, "clear/exit"),
+				rawKeyHint("/", "commands"),
+				rawKeyHint("!", "bash"),
+				hint("app.tools.expand", "more"),
+			];
 			const onboarding = () =>
 				theme.fg(
 					"dim",
 					`Diffra can explain its own features and look up its docs. Ask it how to use or extend Diffra.`,
 				);
 			const header = new BuiltInHeader(
-				() => `${withLogo(compactInstructions())}\n${compactOnboarding()}\n\n${onboarding()}`,
-				() => `${withLogo(expandedInstructions())}\n\n${onboarding()}`,
+				(layout) =>
+					`${formatHeaderLead(layout, version, compactInstructions(), compactSeparator)}\n\n${onboarding()}`,
+				(layout) => `${formatHeaderLead(layout, version, expandedInstructions(), "\n")}\n\n${onboarding()}`,
+				showLogo,
 				this.getStartupExpansionState(),
 				1,
 				0,
 			);
-			if (showLogo) header.onLogoClick = (column, row) => playDiffraLogo3d(this.renderer, column, row);
+			if (showLogo) {
+				header.onLogoClick = (column, row) => playDiffraLogo3d(this.renderer, column, row);
+				header.requestSweepFrame = () => this.ui.requestRender();
+			}
 			this.builtInHeader = header;
 
 			// Setup UI layout
@@ -1431,9 +1534,8 @@ export class InteractiveMode {
 		const entries = parseChangelog(changelogPath);
 
 		if (!lastVersion) {
-			// Fresh install - record the version, send telemetry, don't show changelog
+			// Fresh install - record the version, don't show changelog
 			this.settingsManager.setLastChangelogVersion(VERSION);
-			this.reportInstallTelemetry(VERSION);
 			return undefined;
 		}
 
@@ -1445,7 +1547,6 @@ export class InteractiveMode {
 		}
 		if (newEntries.length > 0) {
 			this.settingsManager.setLastChangelogVersion(VERSION);
-			this.reportInstallTelemetry(VERSION);
 			return newEntries.map((e) => normalizeChangelogLinks(e.content, e)).join("\n\n");
 		}
 
@@ -1517,25 +1618,6 @@ export class InteractiveMode {
 		} catch {
 			return undefined;
 		}
-	}
-
-	private reportInstallTelemetry(version: string): void {
-		if (process.env.DIFFRA_OFFLINE) {
-			return;
-		}
-
-		if (!isInstallTelemetryEnabled(this.settingsManager)) {
-			return;
-		}
-
-		void fetch(`https://pi.dev/api/report-install?version=${encodeURIComponent(version)}`, {
-			headers: {
-				"User-Agent": getDiffraUserAgent(version),
-			},
-			signal: AbortSignal.timeout(5000),
-		})
-			.then(() => undefined)
-			.catch(() => undefined);
 	}
 
 	private getMarkdownThemeWithSettings(): MarkdownTheme {
@@ -2550,8 +2632,7 @@ export class InteractiveMode {
 
 	private showWorkingStatusIndicator(): void {
 		const colorFn = isEmbeddedStatus(this.editor)
-			? (text: string) =>
-					(this.editor.borderColor ?? theme.getThinkingBorderColor(this.session.thinkingLevel || "off"))(text)
+			? (text: string) => (this.editor.borderColor ?? theme.getEditorBorderColor())(text)
 			: undefined;
 		this.showStatusIndicator(
 			new WorkingStatusIndicator(
@@ -3878,10 +3959,7 @@ export class InteractiveMode {
 					this.session.abortCompaction();
 				};
 				const colorFn = isEmbeddedStatus(this.editor)
-					? (text: string) =>
-							(this.editor.borderColor ?? theme.getThinkingBorderColor(this.session.thinkingLevel || "off"))(
-								text,
-							)
+					? (text: string) => (this.editor.borderColor ?? theme.getEditorBorderColor())(text)
 					: undefined;
 				this.showStatusIndicator(new CompactionStatusIndicator(this.ui, event.reason, colorFn));
 				this.ui.requestRender();
@@ -3983,10 +4061,7 @@ export class InteractiveMode {
 					this.showStatusIndicator(new BranchSummaryStatusIndicator(this.ui));
 				} else {
 					const colorFn = isEmbeddedStatus(this.editor)
-						? (text: string) =>
-								(this.editor.borderColor ?? theme.getThinkingBorderColor(this.session.thinkingLevel || "off"))(
-									text,
-								)
+						? (text: string) => (this.editor.borderColor ?? theme.getEditorBorderColor())(text)
 						: undefined;
 					this.showStatusIndicator(new CompactionStatusIndicator(this.ui, event.reason, colorFn));
 				}
@@ -4759,12 +4834,7 @@ export class InteractiveMode {
 	}
 
 	private updateEditorBorderColor(): void {
-		if (this.isBashMode) {
-			this.editor.borderColor = theme.getBashModeBorderColor();
-		} else {
-			const level = this.session.thinkingLevel || "off";
-			this.editor.borderColor = theme.getThinkingBorderColor(level);
-		}
+		this.editor.borderColor = this.isBashMode ? theme.getBashModeBorderColor() : theme.getEditorBorderColor();
 		this.activeStatusIndicator?.invalidate();
 		this.ui.requestRender();
 	}
@@ -4883,27 +4953,19 @@ export class InteractiveMode {
 		const updateInstruction = () =>
 			theme.fg("muted", `New version ${release.version} is available. Run `) +
 			theme.fg("accent", `${APP_NAME} update`);
-		const changelogUrl = "https://pi.dev/changelog";
+		const changelogUrl = "https://github.com/DingxinTao0417/diffra-cli/blob/main/packages/coding-agent/CHANGELOG.md";
 		const changelogLine = () => {
 			const changelogLink = getCapabilities().hyperlinks
 				? hyperlink(theme.fg("accent", changelogUrl), changelogUrl)
 				: theme.fg("accent", changelogUrl);
 			return theme.fg("muted", "Changelog: ") + changelogLink;
 		};
-		const note = release.note?.trim();
 
 		this.chatContainer.addChild(new Spacer(1));
 		this.chatContainer.addChild(new DynamicBorder((text) => theme.fg("warning", text)));
 		this.chatContainer.addChild(
 			new ThemedText(() => `${theme.bold(theme.fg("warning", "Update Available"))}\n${updateInstruction()}`, 1, 0),
 		);
-		if (note) {
-			this.chatContainer.addChild(new Spacer(1));
-			this.chatContainer.addChild(
-				this.createChangelogMarkdown(note, 1, 0, { color: (text) => theme.fg("muted", text) }),
-			);
-			this.chatContainer.addChild(new Spacer(1));
-		}
 		this.chatContainer.addChild(new ThemedText(changelogLine, 1, 0));
 		this.chatContainer.addChild(new DynamicBorder((text) => theme.fg("warning", text)));
 		this.ui.requestRender();

@@ -370,6 +370,11 @@ export class Theme {
 	getBashModeBorderColor(): (str: string) => string {
 		return (str: string) => this.fg("bashMode", str);
 	}
+
+	/** The input box border outside bash mode: the muted gray of thinking off, whatever the thinking level. */
+	getEditorBorderColor(): (str: string) => string {
+		return (str: string) => this.fg("thinkingOff", str);
+	}
 }
 
 // ============================================================================

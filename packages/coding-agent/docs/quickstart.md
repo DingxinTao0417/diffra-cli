@@ -6,17 +6,7 @@ For native Windows setup, read [Windows Setup](windows.md). For Android, read [T
 
 ## 1. Install Diffra
 
-Install Diffra with the installer on macOS, Linux, or Windows:
-
-```bash tab="macOS / Linux"
-curl -fsSL https://pi.dev/install.sh | sh
-```
-
-```powershell tab="Windows"
-powershell -c "irm https://pi.dev/install.ps1 | iex"
-```
-
-Both installers pin all dependencies and update Diffra with `diffra update`. Alternatively, install Diffra from npm, which does not pin transitive dependencies. This requires Node.js 22.19 or newer:
+Install Diffra from npm. This requires Node.js 22.19 or newer:
 
 ```bash
 npm install -g --ignore-scripts @diffra-ai/cli
@@ -24,13 +14,7 @@ npm install -g --ignore-scripts @diffra-ai/cli
 
 Diffra does not require dependency lifecycle scripts for a normal npm installation.
 
-With Nix on macOS or Linux, install the latest release from Diffra's flake. Nix builds Diffra from source:
-
-```bash
-nix profile add github:DingxinTao0417/diffra-cli/stable
-```
-
-Older Nix versions use `nix profile install` instead. Update with `nix profile upgrade diffra`; `diffra update` cannot update a Nix installation. To pin a release, use a tag such as `github:DingxinTao0417/diffra-cli/v1.0.0`.
+Update Diffra later with `diffra update`.
 
 Verify the installation:
 
@@ -125,16 +109,4 @@ If you installed Diffra with npm, run:
 npm uninstall -g @diffra-ai/cli
 ```
 
-If you used the installer, run it again and choose **Uninstall Diffra**:
-
-```bash
-curl -fsSL https://pi.dev/install.sh | sh
-```
-
-If you installed Diffra with Nix, run:
-
-```bash
-nix profile remove diffra
-```
-
-None of these methods removes configuration, credentials, sessions, or installed Diffra packages from `~/.diffra/agent/`.
+This does not remove configuration, credentials, sessions, or installed Diffra packages from `~/.diffra/agent/`.
