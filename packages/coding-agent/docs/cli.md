@@ -158,6 +158,8 @@ Built-in extensions add more tools. They are off by default; the MCP extension t
 | `tool_search` | Search tools that are not declared to the model (`codemode` and `deferred` exposure, such as MCP tools) and declare the matches for the next call |
 | `todo_write` | Keep a user-visible task list for multi-step work (see [Todo list](#todo-list)) |
 
+Two more built-in extension tools are on without configuration: `web_fetch` reads a URL and is active by default, and `web_search` is active while a search backend is available. See [Fetch and Search the Web](web-tools.md).
+
 ### Enable codemode
 
 To turn on `codemode` for every session, add it to the default tools in `~/.diffra/agent/settings.json` or a project's `.diffra/settings.json`:

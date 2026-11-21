@@ -49,6 +49,7 @@ export type {
 	TransportSetting,
 	TuiMode,
 	WarningSettings,
+	WebSearchSettings,
 } from "./settings-schema.ts";
 /** Cache-warming profile. "idle" also warms between agent runs. */
 export const CACHE_WARMING_MODES = ["off", "streaming", "idle"] as const satisfies readonly CacheWarmingMode[];

@@ -58,6 +58,11 @@ export const SETTINGS_DEFAULTS = {
 		mode: "on",
 		inlineBudget: 3000,
 	},
+	webSearch: {
+		webExtractor: true,
+		timeoutMs: 120_000,
+		maxPerSession: 200,
+	},
 	cacheWarming: "idle",
 	tuiMode: "fullscreen",
 	fullscreenExitOutput: "transcript",

@@ -5,6 +5,8 @@
 ### Added
 
 - `todo_write`, a built-in tool (`builtin:todo`) for a user-visible task list, following Qwen Code's `todo_write`. It is off by default; enable it with `"defaultTools": ["+todo_write"]` or `--tools +todo_write`. Todos have an id, content, a status, and optional `blockedBy` dependencies. The list is stored in the session, so it survives resume and follows `/tree` and `/fork`, and a "Current tasks" panel shows unfinished todos during a run.
+- `web_fetch` (`builtin:web-fetch`, active by default) fetches a URL, turns HTML into text, and answers a prompt about the page with the new `fastModel` setting or the session model, following Qwen Code's `web_fetch`. Redirects to other hosts are reported instead of followed, binary content is saved to a temporary file, and pages are cached for 15 minutes. See [Fetch and Search the Web](docs/web-tools.md).
+- `web_search` (`builtin:web-search`) searches through a DashScope search agent, following Qwen Code. It turns on when the session model is on a DashScope-compatible endpoint, or with the new `webSearch` setting or `WEB_SEARCH_*` environment variables; when it was turned on but cannot work, Diffra warns what is missing.
 
 ### Changed
 

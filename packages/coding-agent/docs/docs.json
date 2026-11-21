@@ -36,6 +36,10 @@
               "path": "sessions.md"
             },
             {
+              "title": "Fetch and Search the Web",
+              "path": "web-tools.md"
+            },
+            {
               "title": "Run Diffra Safely",
               "path": "security.md"
             },

@@ -168,6 +168,48 @@ const CodemodeSettingsSchema = Type.Object({
 	),
 });
 
+const WebSearchSettingsSchema = Type.Object({
+	enabled: Type.Optional(
+		Type.Boolean({
+			description:
+				"false turns web_search off. Unset, it turns on when the session model's provider can back it (a DashScope-compatible endpoint with an API key). ENABLE_WEB_SEARCH overrides it.",
+		}),
+	),
+	model: Type.Optional(
+		Type.String({
+			description:
+				"Search model as provider/model-id, on a DashScope-compatible endpoint. With WEB_SEARCH_BASE_URL, the plain model id for that endpoint. WEB_SEARCH_MODEL overrides it.",
+		}),
+	),
+	webExtractor: Type.Optional(
+		Type.Boolean({
+			description:
+				"Let the search agent open result pages (billed separately by DashScope). WEB_SEARCH_EXTRACTOR overrides it.",
+			default: SETTINGS_DEFAULTS.webSearch.webExtractor,
+		}),
+	),
+	timeoutMs: Type.Optional(
+		Type.Number({
+			description:
+				"Time budget for one search in milliseconds, at most 600000; other values use the default. WEB_SEARCH_TIMEOUT_MS overrides it.",
+			default: SETTINGS_DEFAULTS.webSearch.timeoutMs,
+		}),
+	),
+	maxPerSession: Type.Optional(
+		Type.Number({
+			description:
+				"Maximum web_search calls per session, at most 10000; other values use the default. WEB_SEARCH_MAX_PER_SESSION overrides it.",
+			default: SETTINGS_DEFAULTS.webSearch.maxPerSession,
+		}),
+	),
+	allowedHosts: Type.Optional(
+		Type.Array(Type.String(), {
+			description:
+				"Extra host suffixes trusted as DashScope-compatible search endpoints you configured explicitly. WEB_SEARCH_ALLOWED_HOSTS (comma-separated) overrides it.",
+		}),
+	),
+});
+
 const PackageSourceSchema = Type.Union(
 	[
 		Type.String({ description: "Load all resources from the package." }),
@@ -398,6 +440,13 @@ export const SettingsSchema = Type.Object(
 		markdown: Type.Optional(MarkdownSettingsSchema),
 		warnings: Type.Optional(WarningSettingsSchema),
 		codemode: Type.Optional(CodemodeSettingsSchema),
+		fastModel: Type.Optional(
+			Type.String({
+				description:
+					"Model for side requests such as web_fetch reading a page, as provider/model-id. Empty uses the session model.",
+			}),
+		),
+		webSearch: Type.Optional(WebSearchSettingsSchema),
 		sessionDir: Type.Optional(
 			Type.String({
 				description: "Custom session storage directory, in the same format as the --session-dir CLI flag.",
@@ -480,6 +529,7 @@ export interface MarkdownSettings extends Static<typeof MarkdownSettingsSchema> 
 export interface WarningSettings extends Static<typeof WarningSettingsSchema> {}
 export type CodemodeMode = Static<typeof CodemodeModeSchema>;
 export interface CodemodeSettings extends Static<typeof CodemodeSettingsSchema> {}
+export interface WebSearchSettings extends Static<typeof WebSearchSettingsSchema> {}
 export type DefaultProjectTrust = NonNullable<SettingsInput["defaultProjectTrust"]>;
 export type QuietStartup = NonNullable<SettingsInput["quietStartup"]>;
 export type TransportSetting = NonNullable<SettingsInput["transport"]>;
