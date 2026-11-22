@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-21
+
 ### Added
 
 - `todo_write`, a built-in tool (`builtin:todo`) for a user-visible task list, following Qwen Code's `todo_write`. It is off by default; enable it with `"defaultTools": ["+todo_write"]` or `--tools +todo_write`. Todos have an id, content, a status, and optional `blockedBy` dependencies. The list is stored in the session, so it survives resume and follows `/tree` and `/fork`, and a "Current tasks" panel shows unfinished todos during a run.

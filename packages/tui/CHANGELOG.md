@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-21
+
 ### Added
 
 - `Editor.renderContentLine()` lets subclasses draw into the padding of each content line, for example side borders.
