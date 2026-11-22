@@ -5,7 +5,7 @@
  */
 
 import { existsSync, realpathSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { dirname, join, win32 } from "node:path";
 import { getAgentDir } from "../../config.ts";
 import { ensureSandboxHelper } from "../../utils/tools-manager.ts";
 import type { SandboxLaunch } from "./launch.ts";
@@ -41,7 +41,8 @@ export async function wrapWithWindowsSandbox(
 	launch: SandboxLaunch,
 	cwd: string,
 ): Promise<SandboxLaunch> {
-	if (policy.windowsBackend === "unelevated" && /^(bash|sh)(\.exe)?$/i.test(basename(launch.command))) {
+	// Windows path rules on every platform, so the tests of this check also hold where they run on Linux or macOS.
+	if (policy.windowsBackend === "unelevated" && /^(bash|sh)(\.exe)?$/i.test(win32.basename(launch.command))) {
 		throw new Error(
 			'Git Bash cannot run under the unelevated Windows sandbox. Use the powershell tool, or set sandbox.windows to "elevated" after running `diffra sandbox setup` as administrator.',
 		);
