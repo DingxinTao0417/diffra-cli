@@ -89,7 +89,17 @@ Git Bash cannot start with a restricted token, so while the sandbox is on with t
 
 Then set `"windows": "elevated"` in the `sandbox` settings. Commands run as `DiffraSandboxOffline`, or as `DiffraSandboxOnline` with `network: true`, with a restricted token that limits writes to the writable folders of the current command. Each writable folder gets permission entries for the group and for the current command.
 
+Git refuses to work in a repository that another account owns, so Diffra marks the repository of the working folder, and the repositories inside it, as safe for sandboxed commands (`safe.directory`, set through `GIT_CONFIG_*` variables).
+
 `diffra sandbox uninstall` removes the firewall rule, the two users with their profiles, and the group, again as administrator. Folders the sandbox used keep their permission entries for the removed group; Windows shows them as an unknown account, and they grant nothing.
+
+### HTTPS with `network: true`
+
+Windows' own TLS library, Schannel, refuses restricted tokens, which both backends use. Programs that rely on it cannot open HTTPS connections in the sandbox:
+
+- Git: Diffra sets `http.sslBackend` to `openssl` for sandboxed commands, so git uses the OpenSSL that Git for Windows ships, with Git's own list of certificate authorities. If your network needs a certificate that only the Windows certificate store has, such as a company proxy's, git fails with a certificate error in the sandbox; add that certificate to the file that git's `http.sslCAInfo` names.
+- `curl`, both Windows' own and the one in Git Bash, and PowerShell's `Invoke-WebRequest` and `Invoke-RestMethod` fail. When a command fails with `SEC_E_NO_CREDENTIALS`, as `curl` does, Diffra asks whether to run it without the sandbox, as for other denials. PowerShell's error message does not tell the cause, so Diffra does not ask there.
+- Node, npm, Python, and Go programs bring their own TLS and work.
 
 ### The helper
 

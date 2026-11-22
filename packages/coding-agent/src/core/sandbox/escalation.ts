@@ -86,7 +86,8 @@ const RETRY_NOTE = "[The sandbox blocked this command. Running it again without 
 // Success, usage errors, and commands that cannot run: never a denial.
 const NEVER_DENIAL_EXIT_CODES = [0, 2, 126, 127];
 
-// What macOS, Linux, Windows, and PowerShell print when a write or connection is refused.
+// What macOS, Linux, Windows, and PowerShell print when a write or connection is refused. SEC_E_NO_CREDENTIALS is
+// how Windows' own TLS refuses the Windows sandbox's token, as in curl.exe's HTTPS requests.
 const DENIAL_WORDS = [
 	"operation not permitted",
 	"permission denied",
@@ -94,6 +95,7 @@ const DENIAL_WORDS = [
 	"access is denied",
 	"access to the path",
 	"unauthorizedaccessexception",
+	"sec_e_no_credentials",
 	"sandbox",
 ];
 

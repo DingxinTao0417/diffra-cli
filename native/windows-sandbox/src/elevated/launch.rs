@@ -51,12 +51,15 @@ pub fn run(request: &Request, policy: &str, program: &[OsString]) -> Result<u8, 
 
 // The sandbox user's profile is loaded, so the runner can read its own profile folders; the environment is this
 // process's, so the command keeps the diffra user's PATH and settings, and the runner points the profile variables
-// at the sandbox user's own folders.
+// at the sandbox user's own folders. The folder is passed explicitly: without it, the logon service starts the
+// runner in System32 instead of this process's folder.
 fn run_as(user: &str, password: &str, command_line: &str) -> Result<u32, String> {
     let user: Vec<u16> = user.encode_utf16().chain(Some(0)).collect();
     let domain: Vec<u16> = ".".encode_utf16().chain(Some(0)).collect();
     let password: Vec<u16> = password.encode_utf16().chain(Some(0)).collect();
     let mut command_line: Vec<u16> = command_line.encode_utf16().chain(Some(0)).collect();
+    let folder = std::env::current_dir().map_err(|error| format!("cannot read the current folder: {error}"))?;
+    let folder: Vec<u16> = folder.as_os_str().encode_wide().chain(Some(0)).collect();
     let mut environment = environment_block();
     // SAFETY: STARTUPINFOW is plain data; zero is its documented initial state.
     let mut startup: STARTUPINFOW = unsafe { std::mem::zeroed() };
@@ -80,7 +83,7 @@ fn run_as(user: &str, password: &str, command_line: &str) -> Result<u32, String>
             command_line.as_mut_ptr(),
             CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW,
             environment.as_mut_ptr().cast(),
-            null(),
+            folder.as_ptr(),
             &startup,
             &mut process,
         )

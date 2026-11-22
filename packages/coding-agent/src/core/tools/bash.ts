@@ -138,7 +138,7 @@ export function createLocalShellOperations(
 				env: env ?? getShellEnv(),
 			};
 			const policy = resolveSandbox?.(cwd);
-			const launch = policy ? await wrapForSandbox(policy, shellLaunch) : shellLaunch;
+			const launch = policy ? await wrapForSandbox(policy, shellLaunch, cwd) : shellLaunch;
 			const child = spawn(launch.command, launch.args, {
 				cwd,
 				detached: process.platform !== "win32",

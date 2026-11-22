@@ -4,7 +4,8 @@
  * dedicated sandbox user that diffra creates once with administrator rights.
  */
 
-import { basename, join } from "node:path";
+import { existsSync, realpathSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { getAgentDir } from "../../config.ts";
 import { ensureSandboxHelper } from "../../utils/tools-manager.ts";
 import type { SandboxLaunch } from "./launch.ts";
@@ -34,8 +35,12 @@ export function sandboxReplacesBashWithPowerShell(config: SandboxConfig): boolea
 	return process.platform === "win32" && config.mode !== "off" && config.windows === "unelevated";
 }
 
-/** Wrap `launch` in `diffra-sandbox.exe run` with the request for `policy`. */
-export async function wrapWithWindowsSandbox(policy: SandboxPolicy, launch: SandboxLaunch): Promise<SandboxLaunch> {
+/** Wrap `launch`, which starts in `cwd`, in `diffra-sandbox.exe run` with the request for `policy`. */
+export async function wrapWithWindowsSandbox(
+	policy: SandboxPolicy,
+	launch: SandboxLaunch,
+	cwd: string,
+): Promise<SandboxLaunch> {
 	if (policy.windowsBackend === "unelevated" && /^(bash|sh)(\.exe)?$/i.test(basename(launch.command))) {
 		throw new Error(
 			'Git Bash cannot run under the unelevated Windows sandbox. Use the powershell tool, or set sandbox.windows to "elevated" after running `diffra sandbox setup` as administrator.',
@@ -50,14 +55,53 @@ export async function wrapWithWindowsSandbox(policy: SandboxPolicy, launch: Sand
 		writableFolders: policy.kind === "workspace-write" ? policy.writableFolders : [],
 		stateDir: getWindowsSandboxStateDir(),
 	};
-	// The elevated backend blocks the network for the sandbox user; the unelevated one cannot, so it only points
-	// common tools at a closed port so they fail fast.
-	const env = policy.network || policy.windowsBackend === "elevated" ? launch.env : { ...launch.env, ...OFFLINE_ENV };
 	return {
 		command: helper,
 		args: ["run", "--policy", JSON.stringify(request), "--", launch.command, ...launch.args],
-		env,
+		env: sandboxEnv(policy, launch.env, cwd),
 	};
+}
+
+function sandboxEnv(policy: SandboxPolicy, env: NodeJS.ProcessEnv, cwd: string): NodeJS.ProcessEnv {
+	const gitConfig: Array<[key: string, value: string]> = [];
+	if (policy.network) {
+		// Windows' own TLS (Schannel) refuses every token with restricting SIDs, which both backends use, so git takes
+		// the OpenSSL backend that Git for Windows ships. Tools with their own TLS, such as Node and Python, need nothing.
+		gitConfig.push(["http.sslBackend", "openssl"]);
+	} else if (policy.windowsBackend === "unelevated") {
+		// The elevated backend blocks the network for the sandbox user; the unelevated one cannot, so it only points
+		// common tools at a closed port so they fail fast.
+		env = { ...env, ...OFFLINE_ENV };
+	}
+	// The elevated backend runs git as the sandbox user, and git refuses repositories that another user owns.
+	const repository = policy.windowsBackend === "elevated" ? findRepositoryRoot(cwd) : undefined;
+	if (repository) gitConfig.push(["safe.directory", repository], ["safe.directory", `${repository}/*`]);
+	return gitConfig.length > 0 ? withGitConfig(env, gitConfig) : env;
+}
+
+// The folder of the repository that contains `cwd`, with forward slashes as git writes it.
+function findRepositoryRoot(cwd: string): string | undefined {
+	let folder = realpathSync.native(cwd);
+	while (!existsSync(join(folder, ".git"))) {
+		const parent = dirname(folder);
+		if (parent === folder) return undefined;
+		folder = parent;
+	}
+	return folder.replaceAll("\\", "/");
+}
+
+// Add entries through GIT_CONFIG_COUNT/KEY/VALUE, after those the environment already has. Git reads them above
+// every config file.
+function withGitConfig(env: NodeJS.ProcessEnv, entries: Array<[key: string, value: string]>): NodeJS.ProcessEnv {
+	const result = { ...env };
+	let count = Number.parseInt(env.GIT_CONFIG_COUNT ?? "", 10) || 0;
+	for (const [key, value] of entries) {
+		result[`GIT_CONFIG_KEY_${count}`] = key;
+		result[`GIT_CONFIG_VALUE_${count}`] = value;
+		count++;
+	}
+	result.GIT_CONFIG_COUNT = String(count);
+	return result;
 }
 
 const CLOSED_PROXY = "http://127.0.0.1:9";

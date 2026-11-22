@@ -11,13 +11,20 @@ export interface SandboxLaunch {
 	env: NodeJS.ProcessEnv;
 }
 
-/** Wrap `launch` so the process runs under `policy`. Rejects when this platform has no sandbox backend. */
-export async function wrapForSandbox(policy: SandboxPolicy, launch: SandboxLaunch): Promise<SandboxLaunch> {
+/**
+ * Wrap `launch`, which starts in `cwd`, so the process runs under `policy`. Rejects when this platform has no
+ * sandbox backend.
+ */
+export async function wrapForSandbox(
+	policy: SandboxPolicy,
+	launch: SandboxLaunch,
+	cwd: string,
+): Promise<SandboxLaunch> {
 	switch (process.platform) {
 		case "darwin":
 			return wrapWithSeatbelt(policy, launch);
 		case "win32":
-			return wrapWithWindowsSandbox(policy, launch);
+			return wrapWithWindowsSandbox(policy, launch, cwd);
 		default:
 			throw new Error(
 				`The sandbox is not available on ${process.platform}. Set sandbox.mode to "off" in your user settings to run commands without it.`,

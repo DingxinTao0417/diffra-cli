@@ -28,12 +28,20 @@ const toolContext = {} as ExtensionToolContext;
 
 const originalHelper = process.env.DIFFRA_SANDBOX_HELPER;
 const originalPlatform = process.platform;
+const tempDirs: string[] = [];
 
 afterEach(() => {
 	if (originalHelper === undefined) delete process.env.DIFFRA_SANDBOX_HELPER;
 	else process.env.DIFFRA_SANDBOX_HELPER = originalHelper;
 	Object.defineProperty(process, "platform", { value: originalPlatform, configurable: true });
+	for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
+
+function createTempDir(name: string): string {
+	const dir = realpathSync.native(mkdtempSync(join(tmpdir(), `diffra-sandbox-${name}-`)));
+	tempDirs.push(dir);
+	return dir;
+}
 
 describe("wrapWithWindowsSandbox", () => {
 	beforeEach(() => {
@@ -41,11 +49,11 @@ describe("wrapWithWindowsSandbox", () => {
 	});
 
 	it("runs the program through the helper with the policy as version 1 JSON", async () => {
-		const launch = await wrapWithWindowsSandbox(workspacePolicy, {
-			command: "powershell.exe",
-			args: ["-NoProfile", "-Command", "ls"],
-			env: { PATH: "C:\\Windows" },
-		});
+		const launch = await wrapWithWindowsSandbox(
+			workspacePolicy,
+			{ command: "powershell.exe", args: ["-NoProfile", "-Command", "ls"], env: { PATH: "C:\\Windows" } },
+			"C:\\work\\app",
+		);
 		expect(launch.command).toBe("C:\\tools\\diffra-sandbox.exe");
 		expect(launch.args.slice(0, 2)).toEqual(["run", "--policy"]);
 		expect(launch.args.slice(3)).toEqual(["--", "powershell.exe", "-NoProfile", "-Command", "ls"]);
@@ -61,18 +69,58 @@ describe("wrapWithWindowsSandbox", () => {
 	});
 
 	it("points common tools at a closed proxy only when the unelevated backend runs without network", async () => {
+		const cwd = createTempDir("no-repository");
 		const launch = { command: "powershell.exe", args: [], env: { HTTP_PROXY: "http://proxy:8080" } };
-		const offline = await wrapWithWindowsSandbox(workspacePolicy, launch);
+		const offline = await wrapWithWindowsSandbox(workspacePolicy, launch, cwd);
 		expect(offline.env).toMatchObject({ HTTP_PROXY: "http://127.0.0.1:9", NPM_CONFIG_OFFLINE: "true" });
-		const online = await wrapWithWindowsSandbox({ ...workspacePolicy, network: true }, launch);
-		expect(online.env).toEqual(launch.env);
-		const elevated = await wrapWithWindowsSandbox({ ...workspacePolicy, windowsBackend: "elevated" }, launch);
+		const elevated = await wrapWithWindowsSandbox({ ...workspacePolicy, windowsBackend: "elevated" }, launch, cwd);
 		expect(elevated.env).toEqual(launch.env);
+	});
+
+	it("makes git use OpenSSL when the network is allowed, after the caller's git config", async () => {
+		const env = {
+			HTTP_PROXY: "http://proxy:8080",
+			GIT_CONFIG_COUNT: "1",
+			GIT_CONFIG_KEY_0: "a.b",
+			GIT_CONFIG_VALUE_0: "c",
+		};
+		const online = await wrapWithWindowsSandbox(
+			{ ...workspacePolicy, network: true },
+			{ command: "powershell.exe", args: [], env },
+			"C:\\work\\app",
+		);
+		expect(online.env).toEqual({
+			...env,
+			GIT_CONFIG_COUNT: "2",
+			GIT_CONFIG_KEY_1: "http.sslBackend",
+			GIT_CONFIG_VALUE_1: "openssl",
+		});
+	});
+
+	it("marks the repository of the working folder safe for git under the elevated backend only", async () => {
+		const repository = createTempDir("repository");
+		mkdirSync(join(repository, ".git"));
+		const cwd = join(repository, "src", "lib");
+		mkdirSync(cwd, { recursive: true });
+		const launch = { command: "powershell.exe", args: [], env: {} };
+		const elevated = await wrapWithWindowsSandbox({ ...workspacePolicy, windowsBackend: "elevated" }, launch, cwd);
+		const gitPath = repository.replaceAll("\\", "/");
+		expect(elevated.env).toEqual({
+			GIT_CONFIG_COUNT: "2",
+			GIT_CONFIG_KEY_0: "safe.directory",
+			GIT_CONFIG_VALUE_0: gitPath,
+			GIT_CONFIG_KEY_1: "safe.directory",
+			GIT_CONFIG_VALUE_1: `${gitPath}/*`,
+		});
+		const unelevated = await wrapWithWindowsSandbox({ ...workspacePolicy, network: true }, launch, cwd);
+		expect(unelevated.env).toMatchObject({ GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "http.sslBackend" });
 	});
 
 	it("refuses Git Bash under the unelevated backend instead of running it unsandboxed", async () => {
 		const bash = { command: "D:\\Program Files\\Git\\bin\\bash.exe", args: ["-c", "ls"], env: {} };
-		await expect(wrapWithWindowsSandbox(workspacePolicy, bash)).rejects.toThrow(/Git Bash cannot run/);
+		await expect(wrapWithWindowsSandbox(workspacePolicy, bash, "C:\\work\\app")).rejects.toThrow(
+			/Git Bash cannot run/,
+		);
 	});
 });
 
@@ -93,18 +141,6 @@ describe("sandboxReplacesBashWithPowerShell", () => {
 const builtHelper = resolve(__dirname, "../../../native/windows-sandbox/target/release/diffra-sandbox.exe");
 
 describe.runIf(process.platform === "win32" && existsSync(builtHelper))("Windows sandbox with the built helper", () => {
-	const tempDirs: string[] = [];
-
-	afterEach(() => {
-		for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
-	});
-
-	function createTempDir(name: string): string {
-		const dir = realpathSync.native(mkdtempSync(join(tmpdir(), `diffra-sandbox-${name}-`)));
-		tempDirs.push(dir);
-		return dir;
-	}
-
 	it("starts sessions with the powershell tool instead of bash while the sandbox is on", async () => {
 		const cwd = createTempDir("session");
 		const agentDir = join(cwd, "agent");

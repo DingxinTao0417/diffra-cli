@@ -89,6 +89,13 @@ describe("withUnsandboxedRetry", () => {
 		expect(result.output).toMatch(/Operation not permitted[\s\S]*Running it again without the sandbox[\s\S]*done/);
 	});
 
+	it("counts Windows TLS refusing the sandbox token as a denial", async () => {
+		const approve = vi.fn(async () => false);
+		const output = "curl: (35) schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS (0x8009030e)\n";
+		await run(withUnsandboxedRetry(fakeOperations(35, output), fakeOperations(0, ""), approve));
+		expect(approve).toHaveBeenCalledWith("touch /etc/x");
+	});
+
 	it("keeps the denial and tells the model when the user declines", async () => {
 		const unsandboxed = fakeOperations(0, "done\n");
 		const result = await run(
