@@ -601,6 +601,17 @@ describe("ExtensionRunner", () => {
 			expect(ctx.mode).toBe("tui");
 			expect(ctx.hasUI).toBe(true);
 		});
+
+		it("exposes desktop mode with hasUI true when a desktop UI context is provided", async () => {
+			const result = await discoverAndLoadExtensions([], tempDir, tempDir);
+			const runner = new ExtensionRunner(result.extensions, result.runtime, tempDir, sessionManager, modelRegistry);
+			runner.bindCore(extensionActions, extensionContextActions);
+			runner.setUIContext({} as ExtensionUIContext, "desktop");
+
+			const ctx = runner.createContext();
+			expect(ctx.mode).toBe("desktop");
+			expect(ctx.hasUI).toBe(true);
+		});
 	});
 
 	describe("error handling", () => {
