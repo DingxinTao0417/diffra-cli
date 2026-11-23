@@ -120,6 +120,7 @@ Use `toolCallId` to correlate the lifecycle. `partialResult` is the latest parti
 |---|---|---|
 | `queue_update` | `steering`, `followUp` | The pending steering or follow-up queue changed. Both fields contain the complete current queue. |
 | `entry_appended` | `entry` | An extension appended a custom session entry through `diffra.appendEntry()`. |
+| `turn_files` | `turn` | The record of the files a turn's `edit` and `write` calls changed was written, or the turn was undone. `turn` is its current state; see [Undoing a turn's file changes](sdk.md#turn-file-changes). |
 | `session_info_changed` | `name` | The session display name changed. An absent `name` means it was cleared. |
 | `thinking_level_changed` | `level` | The active thinking level changed. |
 

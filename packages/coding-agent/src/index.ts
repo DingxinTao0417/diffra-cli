@@ -420,6 +420,7 @@ export {
 	type ProjectTrustStoreEntry,
 	type ProjectTrustUpdate,
 } from "./core/trust-manager.ts";
+export type { TurnFileChange, TurnFileChanges, UndoTurnResult } from "./core/turn-files.ts";
 export {
 	type ModelRoute,
 	type ModelRouteReason,
