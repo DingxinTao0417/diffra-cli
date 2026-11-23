@@ -1,6 +1,6 @@
 {
 	"name": "@diffra-ai/telemetry",
-	"version": "0.1.2",
+	"version": "0.1.3",
 	"description": "Vendor-neutral telemetry contracts and typed schema utilities for diffra",
 	"type": "module",
 	"main": "./dist/index.js",

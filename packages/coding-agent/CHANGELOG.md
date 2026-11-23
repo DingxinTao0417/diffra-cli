@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-22
+
 ### Added
 
 - `ExtensionMode` has a `"desktop"` value for SDK hosts that show extension UI in a desktop app, such as Diffra Desktop; bind it with `session.bindExtensions({ uiContext, mode: "desktop" })`. `ctx.hasUI` is true there, and as in RPC mode `custom()` returns `undefined` and component factories are ignored.
