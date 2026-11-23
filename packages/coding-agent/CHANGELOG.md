@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-22
+
 ### Added
 
 - The SDK exports `builtInExtensions`, the extensions the CLI loads (approval modes, hooks, MCP, subagents, todo, memory, goals, loops and the others), so an SDK host can give its sessions the CLI's behavior by passing them to `extensionFactories`. It also exports `theme`, the current theme after `initTheme()`, for hosts that implement `ExtensionUIContext`.
