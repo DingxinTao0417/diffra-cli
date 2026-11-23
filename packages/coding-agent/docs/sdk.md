@@ -130,6 +130,31 @@ Line counts are 0 for binary files and files over 1 MiB. A change of more than 1
 
 Records are custom session entries (`diffra.turn-files`, and `diffra.turn-files-undo` for an undo), so they survive a restart and belong to their branch: tree navigation and forks see only the turns on their own branch. File contents are not stored in the session file: snapshots, named by the SHA-256 of their content, live in a `.snapshots` folder next to it (`<session>.jsonl` keeps them in `<session>.snapshots/`), or in memory for `SessionManager.inMemory()`. Undoing changes files only: the conversation, and so the model, does not learn that the files were restored.
 
+<a id="background-commands"></a>
+
+## Background commands
+
+The `bash` and `powershell` tools start a command in the background when the model sets `run_in_background` (see [Background commands](cli.md#background-commands)). The command keeps running after its tool call and the run, until it exits, is stopped, or the session is disposed; `dispose()` kills it with its child processes. The session lists such commands, streams their output, and stops them:
+
+```typescript
+session.subscribe((event) => {
+  if (event.type === "background_command_start") openTab(event.command.id, session.readBackgroundOutput(event.command.id));
+  if (event.type === "background_command_output") appendToTab(event.id, event.chunk);
+  if (event.type === "background_command_end") markEnded(event.command.id, event.command.status, event.command.exitCode);
+});
+
+for (const command of session.getBackgroundCommands()) {
+  if (command.status === "running") session.stopBackgroundCommand(command.id);
+}
+```
+
+- `getBackgroundCommands()` returns the session's commands, oldest first, as `BackgroundCommand` snapshots: `id`, `toolCallId` (the `bash` or `powershell` call that started it), `command`, `cwd`, `shell` (`"bash"` or `"powershell"`), `status` (`"running"`, `"exited"`, `"stopped"`, or `"failed"`), `exitCode` (a number once it exited, otherwise `null`), `startedAt` and `endedAt` (epoch milliseconds), `error` (why it failed), and `outputFile`.
+- `readBackgroundOutput(id)` returns the end of a command's output held in memory, or `undefined` for an unknown ID. The buffer holds up to 512 Ki characters; when it is full, it drops its older half, so at least the last 256 Ki remain. The text is decoded as UTF-8 with ANSI escapes and carriage returns kept. `outputFile` has the full raw output.
+- `stopBackgroundCommand(id)` kills a running command with its child processes and returns `true`; `background_command_end` follows with status `"stopped"`. It returns `false` when no command with this ID is running.
+- `background_command_start` and `background_command_end` carry a `command` snapshot. `background_command_output` carries the command's `id` and a text `chunk`; output is coalesced to at most one event per command every 100 ms.
+
+A command that ends by itself (`"exited"` or `"failed"`) also sends the agent a `<task-notification>` custom message and starts a turn when the session is idle. A stopped command sends none. The session emits no events after `dispose()`.
+
 ## Configuring a session
 
 Without overrides, the factory creates a `ModelRuntime`, file-backed `SettingsManager`, persistent `SessionManager`, `DefaultResourceLoader`, and the configured default tools.

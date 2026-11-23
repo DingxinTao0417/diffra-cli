@@ -59,6 +59,7 @@ import type {
 import type { Static, TSchema } from "typebox";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import type { ApprovalMode } from "../approval-mode.ts";
+import type { BackgroundCommand } from "../background-commands.ts";
 import type { BashResult } from "../bash-executor.ts";
 import type { CacheWarmingDecisionEvent, CacheWarmingDecisionEventResult } from "../cache-warmer.ts";
 import type { CompactionPreparation, CompactionResult } from "../compaction/index.ts";
@@ -92,6 +93,7 @@ import type { Settings } from "../settings-manager.ts";
 import type { SlashCommandInfo } from "../slash-commands.ts";
 import type { SourceInfo } from "../source-info.ts";
 import type { BuildSystemPromptOptions, NormalizedBuildSystemPromptOptions } from "../system-prompt.ts";
+import type { TaskStopper } from "../tools/background-tasks.ts";
 import type { BashOperations } from "../tools/bash.ts";
 import type { EditToolDetails } from "../tools/edit.ts";
 import type {
@@ -2019,6 +2021,19 @@ export interface ExtensionAPI {
 	/** Remove a virtual model registered with `registerVirtualModel()`. */
 	unregisterVirtualModel(provider: string, id: string): void;
 
+	// =========================================================================
+	// Background Tasks
+	// =========================================================================
+
+	/**
+	 * Let the built-in `task_stop` tool stop this extension's background tasks, such as background
+	 * subagents. `task_stop` is registered while a stopper is.
+	 */
+	registerTaskStopper(stop: TaskStopper): void;
+
+	/** The session's background shell commands, started by `bash` or `powershell` with `run_in_background`. */
+	getBackgroundCommands(): BackgroundCommand[];
+
 	/** Shared event bus for extension communication. */
 	events: EventBus;
 }
@@ -2257,6 +2272,8 @@ export type GetApprovalModeHandler = () => ApprovalMode;
 
 export type SetApprovalModeHandler = (mode: ApprovalMode, options?: { persist?: "user" | "project" }) => void;
 
+export type GetBackgroundCommandsHandler = () => BackgroundCommand[];
+
 /**
  * Shared state created by loader, used during registration and runtime.
  * Contains flag values (defaults set during registration, CLI values set after).
@@ -2320,6 +2337,7 @@ export interface ExtensionActions {
 	setThinkingLevel: SetThinkingLevelHandler;
 	getApprovalMode: GetApprovalModeHandler;
 	setApprovalMode: SetApprovalModeHandler;
+	getBackgroundCommands: GetBackgroundCommandsHandler;
 }
 
 /**
@@ -2396,6 +2414,7 @@ export interface Extension {
 	toolRenderers?: ToolRendererResolver[];
 	markdownTransformer?: MarkdownTransformerRegistration;
 	entryRenderers?: Map<string, EntryRenderer>;
+	taskStoppers?: TaskStopper[];
 	commands: Map<string, RegisteredCommand>;
 	flags: Map<string, ExtensionFlag>;
 	shortcuts: Map<KeyId, ExtensionShortcut>;

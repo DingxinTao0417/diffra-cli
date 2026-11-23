@@ -99,6 +99,7 @@ describe("ExtensionRunner", () => {
 		setThinkingLevel: () => {},
 		getApprovalMode: () => "yolo",
 		setApprovalMode: () => {},
+		getBackgroundCommands: () => [],
 	};
 
 	const extensionContextActions: ExtensionContextActions = {

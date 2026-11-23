@@ -49,7 +49,7 @@ Review a session before exporting or sharing it. Sessions can contain prompts, t
 | `/mcp` | Manage MCP servers: sign in, reconnect, enable or disable, and change exposure |
 | `/approval-mode [mode] [--user\|--project]` | Show or change the [approval mode](approval-modes.md); `--user` or `--project` also saves it as the default |
 | `/agents [create\|manage]` | Create, view, edit, or delete [subagents](subagents.md) |
-| `/tasks` | List background agents and their status |
+| `/tasks` | List background agents and [background shell commands](cli.md#background-commands) and their status |
 | `/hooks` | List the configured [hooks](hooks.md) |
 | `/memory` | Show [auto memory](memory.md) and turn it or dreaming on or off for the session |
 | `/remember <text>` | Ask the agent to save something to auto memory |

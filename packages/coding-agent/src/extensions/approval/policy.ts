@@ -35,7 +35,17 @@ export type ApprovalDecision =
 	| { kind: "classify" };
 
 /** Tools that only read local state; they never need approval. */
-const LOCAL_READ_TOOLS = new Set(["read", "grep", "find", "ls", "todo_write", "tool_search", "codemode", "task_stop"]);
+const LOCAL_READ_TOOLS = new Set([
+	"read",
+	"grep",
+	"find",
+	"ls",
+	"todo_write",
+	"tool_search",
+	"codemode",
+	"task_stop",
+	"bash_output",
+]);
 /** Tools that run other tools; each call they make is checked on its own, so only auto mode reviews them. */
 const ORCHESTRATING_TOOLS = new Set(["agent"]);
 /** Read-only tools that reach the web; plan mode allows them, the asking modes ask first. */

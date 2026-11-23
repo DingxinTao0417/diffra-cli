@@ -17,12 +17,16 @@ import { DEFAULT_MAX_BYTES, formatSize } from "../truncate.ts";
 
 const BASH_PREVIEW_LINES = 5;
 export const BASH_UPDATE_THROTTLE_MS = 100;
-function formatShellCall(args: { command?: string; timeout?: number } | undefined, prompt: string): string {
+function formatShellCall(
+	args: { command?: string; timeout?: number; run_in_background?: boolean } | undefined,
+	prompt: string,
+): string {
 	const command = str(args?.command);
 	const timeout = args?.timeout as number | undefined;
 	const timeoutSuffix = timeout ? theme.fg("muted", ` (timeout ${timeout}s)`) : "";
+	const backgroundSuffix = args?.run_in_background === true ? theme.fg("muted", " (background)") : "";
 	const commandDisplay = command === null ? invalidArgText(theme) : command ? command : theme.fg("toolOutput", "...");
-	return theme.fg("toolTitle", theme.bold(`${prompt} ${commandDisplay}`)) + timeoutSuffix;
+	return theme.fg("toolTitle", theme.bold(`${prompt} ${commandDisplay}`)) + timeoutSuffix + backgroundSuffix;
 }
 function rebuildBashResultRenderComponent(
 	component: Container,
@@ -95,7 +99,12 @@ export function createShellRenderers(prompt: string): Pick<ToolDefinition<any, a
 		renderCall(args, _theme, context) {
 			startToolTimer(context);
 			const text = (context.lastComponent as Text | undefined) ?? new Text("", 0, 0);
-			text.setText(formatShellCall(args as { command?: string; timeout?: number } | undefined, prompt));
+			text.setText(
+				formatShellCall(
+					args as { command?: string; timeout?: number; run_in_background?: boolean } | undefined,
+					prompt,
+				),
+			);
 			return text;
 		},
 		renderResult(result, options, _theme, context) {

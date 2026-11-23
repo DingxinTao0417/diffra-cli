@@ -25,6 +25,7 @@ export {
 } from "./core/agent-session.ts";
 export { APPROVAL_MODE_INFO, APPROVAL_MODES, type ApprovalMode } from "./core/approval-mode.ts";
 export { readStoredCredential } from "./core/auth-storage.ts";
+export type { BackgroundCommand, BackgroundCommandStatus } from "./core/background-commands.ts";
 export type { CacheWarmingDecision, CacheWarmingStatus } from "./core/cache-warmer.ts";
 // Compaction
 export {
@@ -353,6 +354,7 @@ export {
 	type SkillFrontmatter,
 } from "./core/skills.ts";
 export { createSyntheticSourceInfo } from "./core/source-info.ts";
+export type { TaskStopper } from "./core/tools/background-tasks.ts";
 export { type EditDiffResult, generateDiffString, generateUnifiedPatch } from "./core/tools/edit-diff.ts";
 // Tools
 export {

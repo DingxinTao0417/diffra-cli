@@ -14,6 +14,7 @@ import type { ExtensionToolContext, ToolDefinition } from "../../core/extensions
 import { resolveFastModel } from "../../core/fast-model.ts";
 import { findExactModelReferenceMatch } from "../../core/model-resolver.ts";
 import type { Settings } from "../../core/settings-schema.ts";
+import { TASK_STOP_TOOL_NAME } from "../../core/tools/background-tasks.ts";
 import type { Theme } from "../../modes/interactive/theme/theme.ts";
 import { type BackgroundAgent, type BackgroundAgents, incompleteResult, settle } from "./background.ts";
 import { DEFAULT_AGENT_TYPE } from "./builtin-agents.ts";
@@ -22,7 +23,6 @@ import { type AgentDefinition, findAgent } from "./definitions.ts";
 import { runSubagent, type SubagentProgress, type SubagentRunResult } from "./runner.ts";
 
 export const AGENT_TOOL_NAME = "agent";
-export const TASK_STOP_TOOL_NAME = "task_stop";
 
 /** Tools a subagent never gets: they belong to the parent's conversation with the user. */
 const EXCLUDED_FROM_SUBAGENTS = new Set([

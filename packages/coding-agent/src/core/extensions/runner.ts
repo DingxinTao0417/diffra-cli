@@ -24,6 +24,7 @@ import {
 	type NormalizedBuildSystemPromptOptions,
 	normalizeBuildSystemPromptOptions,
 } from "../system-prompt.ts";
+import type { TaskStopper } from "../tools/background-tasks.ts";
 import type { VirtualModelDefinition } from "../virtual-models.ts";
 import type {
 	AgentBeforeSettleEvent,
@@ -448,6 +449,7 @@ export class ExtensionRunner {
 		this.runtime.setThinkingLevel = actions.setThinkingLevel;
 		this.runtime.getApprovalMode = actions.getApprovalMode;
 		this.runtime.setApprovalMode = actions.setApprovalMode;
+		this.runtime.getBackgroundCommands = actions.getBackgroundCommands;
 		this.runtime.createContext = () => this.createContext();
 
 		// Context actions (required)
@@ -838,6 +840,11 @@ export class ExtensionRunner {
 			}
 		}
 		return undefined;
+	}
+
+	/** Stoppers of extensions' background tasks for `task_stop`, in extension load order. */
+	getTaskStoppers(): TaskStopper[] {
+		return this.extensions.flatMap((ext) => ext.taskStoppers ?? []);
 	}
 
 	private resolveRegisteredCommands(): ResolvedCommand[] {

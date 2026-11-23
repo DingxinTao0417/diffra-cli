@@ -3,14 +3,15 @@
  * `createAgentsExtension()` to their extension factories.
  *
  * It registers the `agent` tool, listing the agents defined in `.diffra/agents/`, the user's agent
- * directory, and the built-in ones; `task_stop` to cancel background agents; the `/agents` and `/tasks`
- * commands; a panel of running background agents; and the `<task-notification>` messages that report
- * finished background agents to the parent agent.
+ * directory, and the built-in ones; a stopper so the built-in `task_stop` cancels background agents; the
+ * `/agents` and `/tasks` commands, `/tasks` also listing background shell commands; a panel of running
+ * background agents; and the `<task-notification>` messages that report finished background agents to the
+ * parent agent, with how they and the session's background command notifications are displayed.
  */
 
 import { dirname } from "node:path";
 import { Text } from "@diffra-ai/tui";
-import { Type } from "typebox";
+import type { BackgroundCommand } from "../../core/background-commands.ts";
 import type {
 	ExtensionAPI,
 	ExtensionCommandContext,
@@ -18,7 +19,12 @@ import type {
 	ExtensionFactory,
 } from "../../core/extensions/types.ts";
 import { SETTINGS_DEFAULTS } from "../../core/settings-defaults.ts";
-import { createAgentToolDefinition, TASK_STOP_TOOL_NAME } from "./agent-tool.ts";
+import {
+	BACKGROUND_COMMAND_NOTIFICATION_TYPE,
+	commandLabel,
+	describeBackgroundCommand,
+} from "../../core/tools/background-tasks.ts";
+import { createAgentToolDefinition } from "./agent-tool.ts";
 import { type BackgroundAgent, BackgroundAgents, formatNotification } from "./background.ts";
 import { SUBAGENT_SCOPE_CHANNEL, type SubagentScopeEvent } from "./call-scopes.ts";
 import {
@@ -85,29 +91,12 @@ export function createAgentsExtension(): ExtensionFactory {
 			);
 		registerAgentTool();
 
-		diffra.registerTool({
-			name: TASK_STOP_TOOL_NAME,
-			label: "TaskStop",
-			description:
-				"Stop a background task by its ID. Running agents are cancelled; their final task-notification follows.",
-			parameters: Type.Object({
-				task_id: Type.String({ description: "The task_id of the background agent to stop" }),
-			}),
-			async execute(_toolCallId, params) {
-				const agent = background.get(params.task_id);
-				if (!agent) throw new Error(`No background task found with ID "${params.task_id}".`);
-				if (!background.stop(agent.id))
-					throw new Error(`Background task "${agent.id}" is not running (status: ${agent.status}).`);
-				return {
-					content: [
-						{
-							type: "text",
-							text: `Cancellation requested for background agent "${agent.id}". A final task-notification carrying the agent's last result will follow.\nDescription: ${agent.description}`,
-						},
-					],
-					details: undefined,
-				};
-			},
+		diffra.registerTaskStopper((taskId) => {
+			const agent = background.get(taskId);
+			if (!agent) return undefined;
+			if (!background.stop(agent.id))
+				throw new Error(`Background task "${agent.id}" is not running (status: ${agent.status}).`);
+			return `Cancellation requested for background agent "${agent.id}". A final task-notification carrying the agent's last result will follow.\nDescription: ${agent.description}`;
 		});
 
 		diffra.registerMessageRenderer<NotificationDetails>(NOTIFICATION_TYPE, (message, _options, theme) => {
@@ -117,6 +106,17 @@ export function createAgentsExtension(): ExtensionFactory {
 				agent?.status === "failed" ? "failed" : agent?.status === "cancelled" ? "was cancelled" : "completed";
 			return new Text(theme.fg("muted", `Background agent "${label}" ${status}.`), 1, 0);
 		});
+
+		diffra.registerMessageRenderer<BackgroundCommand>(
+			BACKGROUND_COMMAND_NOTIFICATION_TYPE,
+			(message, _options, theme) => {
+				const command = message.details;
+				const text = command
+					? `Background command ${describeBackgroundCommand(command)}.`
+					: "Background command ended.";
+				return new Text(theme.fg("muted", text), 1, 0);
+			},
+		);
 
 		diffra.registerCommand("agents", {
 			description: "Manage subagents for specialized task delegation: /agents create, /agents manage",
@@ -133,10 +133,13 @@ export function createAgentsExtension(): ExtensionFactory {
 		});
 
 		diffra.registerCommand("tasks", {
-			description: "List background agents and their status",
+			description: "List background agents and shell commands and their status",
 			handler: async (_args, ctx) => {
-				const list = background.list();
-				ctx.ui.notify(list.length === 0 ? "No background tasks." : list.map(describeTask).join("\n"), "info");
+				const lines = [
+					...background.list().map(describeTask),
+					...diffra.getBackgroundCommands().map(describeCommand),
+				];
+				ctx.ui.notify(lines.length === 0 ? "No background tasks." : lines.join("\n"), "info");
 			},
 		});
 
@@ -362,8 +365,16 @@ function describeTask(agent: BackgroundAgent): string {
 	return `${agent.id}  ${agent.status.padEnd(9)}  ${agent.agentType}: ${agent.description} (${elapsed(agent)})`;
 }
 
+function describeCommand(command: BackgroundCommand): string {
+	return `${command.id}  ${command.status.padEnd(9)}  ${command.shell}: ${commandLabel(command)} (${formatDuration(command.startedAt, command.endedAt)})`;
+}
+
 function elapsed(agent: BackgroundAgent): string {
-	const seconds = Math.round(((agent.endedAt ?? Date.now()) - (agent.startedAt ?? agent.queuedAt)) / 1000);
+	return formatDuration(agent.startedAt ?? agent.queuedAt, agent.endedAt);
+}
+
+function formatDuration(start: number, end: number | undefined): string {
+	const seconds = Math.round(((end ?? Date.now()) - start) / 1000);
 	return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 

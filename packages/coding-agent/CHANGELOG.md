@@ -4,6 +4,7 @@
 
 ### Breaking Changes
 
+- `task_stop` is a core tool, registered while background commands or an extension's background tasks exist; extensions register their tasks with `diffra.registerTaskStopper()` instead of defining their own `task_stop`.
 - "Yes, allow all edits this session" in an approval dialog now allows edits for the rest of the session without switching to `auto-edit`; the approval mode stays as it was.
 
 ### Added
@@ -13,6 +14,7 @@
 - `explainToolCall()` explains a tool call in plain language with a given model.
 - Per-turn file snapshots: the session records the files the `edit` and `write` tools changed in each run, with their content before and after it (files up to 1 MiB, stored next to the session file, not in it). `session.getTurnFileChanges()` lists them per turn with line counts, `session.undoTurn(turnId)` restores a turn's files and refuses when a later turn changed the same files or a file changed on disk since, and the `turn_files` session event announces each record and undo. Files changed only by shell commands are not recorded.
 - The SDK exports `ApprovalMode`, `APPROVAL_MODES` and `APPROVAL_MODE_INFO`.
+- Background shell commands: `bash` and `powershell` take `run_in_background`, return a task id at once, and keep the command running after the run; `bash_output` reads its new output and `task_stop` stops it with its child processes. A command that ends by itself sends the agent a `<task-notification>`. `session.getBackgroundCommands()`, `readBackgroundOutput()` and `stopBackgroundCommand()` and the `background_command_start`, `background_command_output` and `background_command_end` events let hosts list, stream and stop them; `dispose()` kills them.
 - `findTrustRequiringProjectResources()` lists the project resources that make a folder need trust, for hosts that ask for it; the SDK also exports `getProjectTrustOptions()` and `getProjectTrustParentPath()`.
 
 ## [0.1.4] - 2026-11-22

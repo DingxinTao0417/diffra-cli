@@ -12,10 +12,12 @@ import {
 	trackDetachedChildPid,
 	untrackDetachedChildPid,
 } from "../../utils/shell.ts";
+import type { BackgroundCommandRun, BackgroundCommands } from "../background-commands.ts";
 import type { ExtensionContext, ToolDefinition } from "../extensions/types.ts";
 import { type SandboxOptions, withUnsandboxedRetry } from "../sandbox/escalation.ts";
 import { type SandboxLaunch, wrapForSandbox } from "../sandbox/launch.ts";
 import type { SandboxPolicyResolver } from "../sandbox/policy.ts";
+import { BASH_OUTPUT_TOOL_NAME, TASK_STOP_TOOL_NAME } from "./background-tasks.ts";
 import { OutputAccumulator } from "./output-accumulator.ts";
 import { BASH_UPDATE_THROTTLE_MS, createShellRenderers } from "./renderers/bash.ts";
 import { type TypeBoxAgentTool, wrapToolDefinition } from "./tool-definition-wrapper.ts";
@@ -42,6 +44,12 @@ function resolveTimeoutMs(timeout: number | undefined): number | undefined {
 const bashSchema = Type.Object({
 	command: Type.String({ description: "Shell command to execute" }),
 	timeout: Type.Optional(Type.Number({ description: "Timeout in seconds (optional, no default timeout)" })),
+	run_in_background: Type.Optional(
+		Type.Boolean({
+			description:
+				"Start the command and return its task_id at once instead of waiting for it. For commands that keep running or take long: dev servers, watchers, long builds and test runs. Do not append `&` to run a command in the background.",
+		}),
+	),
 });
 
 export const bashToolSystemPromptContribution = {
@@ -54,14 +62,21 @@ export type BashToolInput = Static<typeof bashSchema>;
 /**
  * Result for programmatic callers such as codemode scripts. A non-zero exit code is an error result for the model, but scripts still resolve to this value.
  * `output` is not limited like the model-facing output: callers decide how much of it reaches the model.
+ * A command started with `run_in_background` resolves to its task id instead.
  */
-const bashOutputSchema = Type.Object({
-	output: Type.String({ description: "Combined stdout and stderr, possibly truncated" }),
-	truncated: Type.Boolean(),
-	full_output_path: Type.Optional(Type.String({ description: "Full output, when truncated" })),
-	exit_code: Type.Number(),
-	wall_time_seconds: Type.Number(),
-});
+const bashOutputSchema = Type.Union([
+	Type.Object({
+		output: Type.String({ description: "Combined stdout and stderr, possibly truncated" }),
+		truncated: Type.Boolean(),
+		full_output_path: Type.Optional(Type.String({ description: "Full output, when truncated" })),
+		exit_code: Type.Number(),
+		wall_time_seconds: Type.Number(),
+	}),
+	Type.Object({
+		task_id: Type.String({ description: "ID of the command started with run_in_background" }),
+		output_file: Type.Optional(Type.String({ description: "File that receives the command's full output" })),
+	}),
+]);
 
 export type BashToolOutput = Static<typeof bashOutputSchema>;
 
@@ -107,6 +122,16 @@ class ShellTimeoutError extends Error {
 		super(`timeout:${timeout}`);
 		this.shellExit = shellExit;
 	}
+}
+
+/** The status line of a command that ran into its timeout, from an error whose message is `timeout:<seconds>`. */
+function timeoutStatus(error: Error): string {
+	const status = `Command timed out after ${error.message.split(":")[1]} seconds`;
+	// Both facts matter: the command's real result, and that its background processes were still writing
+	// output when the timeout hit (#11613).
+	return error instanceof ShellTimeoutError && error.shellExit
+		? `${status}. The shell exited with code ${error.shellExit.exitCode} after ${error.shellExit.afterSeconds} seconds, but background processes it started kept writing output until the timeout.`
+		: status;
 }
 
 /**
@@ -272,6 +297,8 @@ export interface BashToolOptions {
 	spawnHook?: BashSpawnHook;
 	/** Sandbox of the local shell backend, and who may allow a denied command. Ignored with custom operations. */
 	sandbox?: SandboxOptions;
+	/** The session's background commands. Without them, `run_in_background` calls fail. */
+	background?: BackgroundCommands;
 }
 
 export type BashRenderState = {
@@ -281,7 +308,7 @@ export type BashRenderState = {
 };
 
 export interface ShellToolConfig {
-	name: string;
+	name: "bash" | "powershell";
 	label: string;
 	shellName: string;
 	prompt: string;
@@ -304,18 +331,22 @@ export function createShellToolDefinition(
 	const commandPrefix = options?.commandPrefix;
 	const exposeSessionEnvironment = options?.exposeSessionEnvironment ?? true;
 	const spawnHook = options?.spawnHook;
+	const background = options?.background;
+	const backgroundDescription = background
+		? ` Set run_in_background to start a command that keeps running or takes long, such as a dev server, a file watcher, or a long build, without waiting for it: the call returns a task_id at once. Read its new output with ${BASH_OUTPUT_TOOL_NAME} and stop it with ${TASK_STOP_TOOL_NAME}; a <task-notification> arrives when it exits by itself. Background commands keep running after your turn and are killed when the session ends.`
+		: "";
 	return {
 		name: config.name,
 		label: config.label,
-		description: `Execute a ${config.shellName} command in the current working directory. Returns stdout and stderr. Output is truncated to last ${DEFAULT_MAX_LINES} lines or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.`,
+		description: `Execute a ${config.shellName} command in the current working directory. Returns stdout and stderr. Output is truncated to last ${DEFAULT_MAX_LINES} lines or ${DEFAULT_MAX_BYTES / 1024}KB (whichever is hit first). If truncated, full output is saved to a temp file. Optionally provide a timeout in seconds.${backgroundDescription}`,
 		promptSnippet: config.promptSnippet,
 		promptGuidelines: exposeSessionEnvironment && config.promptGuidelines ? [...config.promptGuidelines] : undefined,
 		parameters: bashSchema,
 		outputSchema: bashOutputSchema,
 		constrainedSampling: { type: "json_schema", strict: "prefer" },
 		async execute(
-			_toolCallId,
-			{ command, timeout }: { command: string; timeout?: number },
+			toolCallId,
+			{ command, timeout, run_in_background }: BashToolInput,
 			signal?: AbortSignal,
 			onUpdate?,
 			ctx?: ExtensionContext,
@@ -328,6 +359,44 @@ export function createShellToolDefinition(
 				exposeSessionEnvironment,
 				ctx,
 			);
+
+			if (run_in_background) {
+				if (!background) {
+					throw new Error(
+						`run_in_background is not available: this ${config.name} tool does not belong to a session.`,
+					);
+				}
+				// Without the unsandboxed retry: nobody waits for a background command to ask whether it may leave the sandbox.
+				const run: BackgroundCommandRun = (onData, runSignal) =>
+					ops
+						.exec(spawnContext.command, spawnContext.cwd, {
+							onData,
+							signal: runSignal,
+							timeout,
+							env: spawnContext.env,
+						})
+						.catch((error: unknown) => {
+							throw error instanceof Error && error.message.startsWith("timeout:")
+								? new Error(timeoutStatus(error))
+								: error;
+						});
+				const started = background.start({ toolCallId, command, cwd: spawnContext.cwd, shell: config.name }, run);
+				const structuredContent: BashToolOutput = {
+					task_id: started.id,
+					...(started.outputFile ? { output_file: started.outputFile } : {}),
+				};
+				return {
+					content: [
+						{
+							type: "text",
+							text: `Command running in the background with task_id: ${started.id}${started.outputFile ? `\nOutput file: ${started.outputFile}` : ""}\nRead its new output with ${BASH_OUTPUT_TOOL_NAME} and stop it with ${TASK_STOP_TOOL_NAME}. A <task-notification> arrives when it exits by itself; do not poll ${BASH_OUTPUT_TOOL_NAME} to wait for that.`,
+						},
+					],
+					details: undefined,
+					structuredContent,
+				};
+			}
+
 			const output = new OutputAccumulator({ tempFilePrefix: config.tempFilePrefix });
 			let acceptingOutput = true;
 			let updateTimer: NodeJS.Timeout | undefined;
@@ -435,14 +504,7 @@ export function createShellToolDefinition(
 						throw new Error(appendStatus(text, "Command aborted"));
 					}
 					if (err instanceof Error && err.message.startsWith("timeout:")) {
-						const timeoutSecs = err.message.split(":")[1];
-						let status = `Command timed out after ${timeoutSecs} seconds`;
-						if (err instanceof ShellTimeoutError && err.shellExit) {
-							// Both facts matter: the command's real result, and that its background processes
-							// were still writing output when the timeout hit (#11613).
-							status += `. The shell exited with code ${err.shellExit.exitCode} after ${err.shellExit.afterSeconds} seconds, but background processes it started kept writing output until the timeout.`;
-						}
-						throw new Error(appendStatus(text, status));
+						throw new Error(appendStatus(text, timeoutStatus(err)));
 					}
 					throw err;
 				}

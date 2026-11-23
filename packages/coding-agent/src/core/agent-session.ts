@@ -70,6 +70,7 @@ import {
 	readApprovalModeState,
 } from "./approval-mode.ts";
 import { formatNoApiKeyFoundMessage, formatNoModelSelectedMessage } from "./auth-guidance.ts";
+import { type BackgroundCommand, BackgroundCommands } from "./background-commands.ts";
 import { type BashResult, executeBashWithOperations } from "./bash-executor.ts";
 import { generateBugReportSummary } from "./bug-report.ts";
 import type { CacheWarmer, CacheWarmingStatus } from "./cache-warmer.ts";
@@ -158,9 +159,17 @@ import {
 	type NormalizedBuildSystemPromptOptions,
 	normalizeBuildSystemPromptOptions,
 } from "./system-prompt.ts";
+import {
+	BACKGROUND_COMMAND_NOTIFICATION_TYPE,
+	BASH_OUTPUT_TOOL_NAME,
+	createBashOutputToolDefinition,
+	createTaskStopToolDefinition,
+	formatBackgroundCommandNotification,
+	TASK_STOP_TOOL_NAME,
+} from "./tools/background-tasks.ts";
 import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts";
 import { defaultEditOperations } from "./tools/edit.ts";
-import { createAllToolDefinitions } from "./tools/index.ts";
+import { createAllToolDefinitions, type ToolDef } from "./tools/index.ts";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.ts";
 import { defaultWriteOperations } from "./tools/write.ts";
 import {
@@ -273,7 +282,11 @@ export type AgentSessionEvent =
 			reason: "manual" | "threshold" | "overflow";
 	  }
 	| { type: "summarization_retry_finished" }
-	| { type: "bash_execution_update"; id?: string; delta: string };
+	| { type: "bash_execution_update"; id?: string; delta: string }
+	| { type: "background_command_start"; command: BackgroundCommand }
+	/** New output of a background command, coalesced to at most one event per command every 100 ms. */
+	| { type: "background_command_output"; id: string; chunk: string }
+	| { type: "background_command_end"; command: BackgroundCommand };
 
 /** Listener function for agent session events */
 export type AgentSessionEventListener = (event: AgentSessionEvent) => void;
@@ -478,6 +491,12 @@ export class AgentSession {
 	// Bash execution state
 	private readonly _bashAbortControllers = new Set<AbortController>();
 	private _pendingBashMessages: BashExecutionMessage[] = [];
+	/** Commands the shell tools started with `run_in_background`. */
+	private readonly _backgroundCommands = new BackgroundCommands({
+		onStart: (command) => this._onBackgroundCommandStart(command),
+		onOutput: (id, chunk) => this._emit({ type: "background_command_output", id, chunk }),
+		onEnd: (command) => this._onBackgroundCommandEnd(command),
+	});
 
 	/** Collects the files the edit and write tools change while a run is active. */
 	private _turnFileRecorder: TurnFileRecorder | undefined;
@@ -1514,6 +1533,7 @@ export class AgentSession {
 			this.abortCompaction();
 			this.abortBranchSummary();
 			this.abortBash();
+			this._backgroundCommands.dispose();
 			this.agent.abort();
 		} catch {
 			// Dispose must succeed even if an abort hook throws.
@@ -1686,8 +1706,18 @@ export class AgentSession {
 	 */
 	private _isAllowedTool(name: string): boolean {
 		if (this._excludedTools?.(name)) return false;
-		if (!this._allowedTools || this._allowedTools(name)) return true;
+		if (!this._allowedTools || this._allowlistNames(this._allowedTools, name)) return true;
 		return !this._allowlistFiltersMcp && isMcpToolName(name);
+	}
+
+	/**
+	 * Whether the `--tools` allowlist names the tool. Naming a shell tool names `bash_output` and `task_stop`
+	 * too, so that background commands it starts can be read and stopped.
+	 */
+	private _allowlistNames(allowedTools: (name: string) => boolean, name: string): boolean {
+		if (allowedTools(name)) return true;
+		const backgroundTaskTool = name === BASH_OUTPUT_TOOL_NAME || name === TASK_STOP_TOOL_NAME;
+		return backgroundTaskTool && (allowedTools("bash") || allowedTools("powershell"));
 	}
 
 	/**
@@ -3709,6 +3739,7 @@ export class AgentSession {
 				setThinkingLevel: (level) => this.setThinkingLevel(level),
 				getApprovalMode: () => this.approvalMode,
 				setApprovalMode: (mode, options) => this.setApprovalMode(mode, options),
+				getBackgroundCommands: () => this.getBackgroundCommands(),
 			},
 			{
 				getModel: () => this.model,
@@ -3780,6 +3811,8 @@ export class AgentSession {
 
 		const registeredTools = this._extensionRunner.getAllRegisteredTools();
 		const allCustomTools = [
+			// First, so that extension and SDK tools of the same name replace them.
+			...this._getBackgroundTaskTools(),
 			...registeredTools,
 			...this._customTools.map((definition) => ({
 				definition,
@@ -3848,7 +3881,7 @@ export class AgentSession {
 			for (const toolName of this._toolRegistry.keys()) {
 				// Naming or matching a tool activates it even when it is not active by default. MCP tools
 				// kept registered without being named stay inactive.
-				if (allowedTools(toolName) && this._isDeclarable(toolName)) {
+				if (this._allowlistNames(allowedTools, toolName) && this._isDeclarable(toolName)) {
 					nextActiveToolNames.push(toolName);
 				}
 			}
@@ -3880,6 +3913,26 @@ export class AgentSession {
 		return this._isDeclarable(name) && this._toolDefinitions.get(name)?.definition.defaultActive !== false;
 	}
 
+	/**
+	 * `bash_output` and `task_stop`, once they have something to do: both once a shell tool started a background
+	 * command, `task_stop` also while an extension can stop background tasks of its own. Like extension tools, they
+	 * are activated when they register.
+	 */
+	private _getBackgroundTaskTools(): ToolDefinitionEntry[] {
+		const hasCommands = this._backgroundCommands.size > 0;
+		const getStoppers = () => this._extensionRunner.getTaskStoppers();
+		const definitions: ToolDef[] = [
+			...(hasCommands ? [createBashOutputToolDefinition(this._backgroundCommands)] : []),
+			...(hasCommands || getStoppers().length > 0
+				? [createTaskStopToolDefinition(this._backgroundCommands, getStoppers)]
+				: []),
+		];
+		return definitions.map((definition) => ({
+			definition,
+			sourceInfo: createSyntheticSourceInfo(`${BUILTIN_PATH_PREFIX}${definition.name}`, { source: "builtin" }),
+		}));
+	}
+
 	private _buildRuntime(options: {
 		activeToolNames?: string[];
 		flagValues?: Map<string, boolean | string>;
@@ -3905,8 +3958,8 @@ export class AgentSession {
 				)
 			: createAllToolDefinitions(this._cwd, {
 					read: { autoResizeImages },
-					bash: { commandPrefix: shellCommandPrefix, shellPath, sandbox },
-					powershell: { sandbox },
+					bash: { commandPrefix: shellCommandPrefix, shellPath, sandbox, background: this._backgroundCommands },
+					powershell: { sandbox, background: this._backgroundCommands },
 					write: { sandbox, operations: recordTurnFileWrites(defaultWriteOperations, getTurnFileRecorder) },
 					edit: { sandbox, operations: recordTurnFileWrites(defaultEditOperations, getTurnFileRecorder) },
 				});
@@ -4277,6 +4330,60 @@ export class AgentSession {
 		if (entry) this._emit({ type: "entry_appended", entry });
 		const turn = this.getTurnFileChanges().find((candidate) => candidate.turnId === turnId);
 		if (turn) this._emit({ type: "turn_files", turn });
+	}
+
+	// =========================================================================
+	// Background Commands
+	// =========================================================================
+
+	/** The commands the shell tools started with `run_in_background`, running and ended, oldest first. */
+	getBackgroundCommands(): BackgroundCommand[] {
+		return this._backgroundCommands.list();
+	}
+
+	/**
+	 * The end of a background command's output held in memory: up to 512 Ki characters, and at least the last
+	 * 256 Ki once it wrote more. `outputFile` has all of it.
+	 */
+	readBackgroundOutput(id: string): string | undefined {
+		return this._backgroundCommands.readTail(id);
+	}
+
+	/**
+	 * Kill a running background command with its child processes; `background_command_end` follows. Returns false
+	 * when no command with this id is running.
+	 */
+	stopBackgroundCommand(id: string): boolean {
+		return this._backgroundCommands.stop(id);
+	}
+
+	private _onBackgroundCommandStart(command: BackgroundCommand): void {
+		// The first background command registers the tools that read and stop it.
+		if (this._backgroundCommands.size === 1) this._refreshToolRegistry();
+		this._emit({ type: "background_command_start", command });
+	}
+
+	/** Report the end to hosts, and to the agent when the command ended by itself. */
+	private _onBackgroundCommandEnd(command: BackgroundCommand): void {
+		this._emit({ type: "background_command_end", command });
+		// Whoever stopped a command already knows it ended.
+		if (command.status === "stopped") return;
+		this.sendCustomMessage(
+			{
+				customType: BACKGROUND_COMMAND_NOTIFICATION_TYPE,
+				content: formatBackgroundCommandNotification(command),
+				display: true,
+				details: command,
+			},
+			{ triggerTurn: true, deliverAs: "followUp" },
+		).catch((error: unknown) => {
+			this._extensionRunner.emitError({
+				extensionPath: "<runtime>",
+				event: "background_command_notification",
+				error: error instanceof Error ? error.message : String(error),
+				stack: error instanceof Error ? error.stack : undefined,
+			});
+		});
 	}
 
 	// =========================================================================

@@ -20,6 +20,7 @@ import { execCommand } from "../exec.ts";
 import { type McpServerConfig, McpServerRegistry, validateMcpServerConfig } from "../mcp-servers.ts";
 import { createSyntheticSourceInfo, getSyntheticPathSource, isSyntheticPath } from "../source-info.ts";
 import { time } from "../timings.ts";
+import type { TaskStopper } from "../tools/background-tasks.ts";
 import type { ModelRouteRequest, VirtualModelDefinition } from "../virtual-models.ts";
 import type {
 	EntryRenderer,
@@ -182,6 +183,7 @@ export function createExtensionRuntime(): ExtensionRuntime {
 		setThinkingLevel: notInitialized,
 		getApprovalMode: notInitialized,
 		setApprovalMode: notInitialized,
+		getBackgroundCommands: notInitialized,
 		flagValues: new Map(),
 		pendingProviderRegistrations: [],
 		pendingNativeProviderRegistrations: [],
@@ -376,6 +378,13 @@ function createExtensionAPI(
 			extension.toolRenderers.push(resolver);
 		},
 
+		registerTaskStopper(stop: TaskStopper): void {
+			assertActive();
+			extension.taskStoppers ??= [];
+			extension.taskStoppers.push(stop);
+			runtime.refreshTools();
+		},
+
 		// Flag access - checks extension registered it, reads from runtime
 		getFlag(name: string): boolean | string | undefined {
 			assertActive();
@@ -472,6 +481,11 @@ function createExtensionAPI(
 		setApprovalMode(mode, options) {
 			assertActive();
 			runtime.setApprovalMode(mode, options);
+		},
+
+		getBackgroundCommands() {
+			assertActive();
+			return runtime.getBackgroundCommands();
 		},
 
 		registerProvider(providerOrName: Provider | string, config?: ProviderConfig) {

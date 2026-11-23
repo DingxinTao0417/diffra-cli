@@ -180,6 +180,24 @@ Compaction and branch-summary retry emit:
 
 For a branch summary, `source` is `"branchSummary"` and `reason` is absent. The `reason` on a compaction retry is `"manual"`, `"threshold"`, or `"overflow"`.
 
+## Background command events
+
+Commands that `bash` or `powershell` started with `run_in_background` (see [Background commands](cli.md#background-commands)) report their lifecycle and output:
+
+| Event | Fields | Meaning |
+|---|---|---|
+| `background_command_start` | `command` | A background command started. |
+| `background_command_output` | `id`, `chunk` | The command wrote output. Output is coalesced to at most one event per command every 100 ms. |
+| `background_command_end` | `command` | The command exited, was stopped, or failed. |
+
+```json
+{"type":"background_command_start","command":{"id":"bash-1a2b3c4d","toolCallId":"call_abc123","command":"npm run dev","cwd":"/path","shell":"bash","status":"running","exitCode":null,"startedAt":1733234401000,"outputFile":"/tmp/diffra-bash-background-0123456789abcdef.log"}}
+{"type":"background_command_output","id":"bash-1a2b3c4d","chunk":"Listening on http://localhost:3000\n"}
+{"type":"background_command_end","command":{"id":"bash-1a2b3c4d","...":"...","status":"exited","exitCode":0,"endedAt":1733234461000}}
+```
+
+`status` is `"running"`, `"exited"`, `"stopped"`, or `"failed"`; `exitCode` is a number once the command exited and `null` otherwise, and `error` says why a command failed. The [SDK](sdk.md#background-commands) describes every field.
+
 ## RPC-only events
 
 A direct RPC [`bash`](rpc-commands.md#bash) command emits one `bash_execution_update` for each output chunk. Its optional `id` matches the command ID. The final command response can contain truncated output, but these events stream all output:
