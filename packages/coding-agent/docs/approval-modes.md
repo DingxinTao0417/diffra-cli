@@ -29,10 +29,12 @@ The footer shows the mode unless it is `yolo`. A mode change is recorded in the 
 When a call needs approval, Diffra shows a dialog with three choices:
 
 - **Yes, allow once** runs this call.
-- **Yes, always allow** remembers the answer for the rest of the session: for shell commands, every command that starts with the same programs (for example `npm`); for edits, it switches to `auto-edit`; for other tools, every call of that tool.
+- **Yes, always allow** remembers the answer for the rest of the session: for shell commands, every command that starts with the same programs (for example `npm`); for edits, every edit, without changing the mode; for other tools, every call of that tool.
 - **No** blocks the call, and the model is told you denied it.
 
-Dialogs appear one at a time. Without an interactive UI (print and JSON mode), a call that needs approval is blocked and the model is told why. Use `yolo` mode, or `auto` for calls the classifier can approve, in unattended runs.
+Dialogs appear one at a time. Hosts that render approvals themselves (the desktop app) get the call as a structured request instead: the command or the edit's diff, why it needs approval (the mode, plan mode, auto mode, or a hook), what "always" would remember, and an explanation of the call by the fast model on request; denying can add a note for the model. See [Structured decisions](extensions.md#structured-decisions).
+
+Without an interactive UI (print and JSON mode), a call that needs approval is blocked and the model is told why. Use `yolo` mode, or `auto` for calls the classifier can approve, in unattended runs.
 
 ## Plan mode
 
@@ -44,6 +46,8 @@ In plan mode the model explores with read-only tools and writes a plan. Every mo
 - **Yes, and auto-accept edits** continues in `auto-edit`.
 - **Yes, and manually approve edits** continues in `default`.
 - **No, keep planning** stays in plan mode.
+
+Hosts that render plan approvals (the desktop app) save the plan as a file in the project's `.diffra/plans/`, named after its first line; a revised plan replaces the file until one is approved. You can edit the file before approving, and the model then follows your version. These hosts can also run the plan as a goal, pick the model and thinking level to implement it with, or send feedback when you keep planning.
 
 Only your answer approves a plan; no mode or setting approves it for you. When plan mode ends another way, such as with `/plan exit`, the next model request tells the model that plan mode is over and no plan approval is pending.
 
@@ -96,4 +100,4 @@ Each hint is cut to 200 characters; each list keeps its first 50 entries and `en
 - The cycle key is `alt+m`, not Shift+Tab, which cycles the thinking level in Diffra.
 - The classifier makes one request per call and returns its reason; Qwen Code runs a fast stage and, after a block, a second reviewing stage.
 - There are no `permissions.allow`, `permissions.ask`, or `permissions.deny` rules. Session approvals are the only remembered answers, and they end with the session.
-- Approved plans are kept in the session (the `exit_plan_mode` call), not saved to a separate plans directory.
+- Approved plans are kept in the session (the `exit_plan_mode` call). Only hosts that render plan approvals also write them to `.diffra/plans/` in the project.

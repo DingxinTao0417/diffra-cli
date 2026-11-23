@@ -12,6 +12,7 @@
 
 import { basename } from "node:path";
 import type { ApprovalMode } from "../../core/approval-mode.ts";
+import { createToolCallApproval } from "../../core/decisions.ts";
 import type { ExtensionAPI, ExtensionContext, ExtensionFactory } from "../../core/extensions/types.ts";
 import { resolveFastModel } from "../../core/fast-model.ts";
 import { findExactModelReferenceMatch } from "../../core/model-resolver.ts";
@@ -207,12 +208,31 @@ export function createHooksExtension(): ExtensionFactory {
 				return { block: true, reason: `Blocked by PreToolUse hook: ${verdict.reason ?? "No reason provided"}` };
 			}
 			if (verdict.permission === "ask") {
+				const title = `PreToolUse hook asks to confirm ${event.toolName}`;
 				const approved =
 					ctx.hasUI &&
-					(await ctx.ui.confirm(
-						`PreToolUse hook asks to confirm ${event.toolName}`,
-						`${verdict.reason ? `${verdict.reason}\n\n` : ""}${JSON.stringify(input).slice(0, 500)}`,
-					));
+					(ctx.ui.approve
+						? (
+								await ctx.ui.approve(
+									await createToolCallApproval(
+										{
+											title,
+											toolName: event.toolName,
+											toolCallId: event.toolCallId,
+											input,
+											cause: { kind: "hook", reason: verdict.reason },
+											remember: undefined,
+										},
+										diffra.getSettings(),
+										ctx,
+									),
+									{ signal: ctx.signal },
+								)
+							)?.kind === "once"
+						: await ctx.ui.confirm(
+								title,
+								`${verdict.reason ? `${verdict.reason}\n\n` : ""}${JSON.stringify(input).slice(0, 500)}`,
+							));
 				if (!approved)
 					return {
 						block: true,

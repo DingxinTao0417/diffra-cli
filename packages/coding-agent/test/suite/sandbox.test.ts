@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fauxAssistantMessage, fauxToolCall } from "@diffra-ai/ai";
 import type { ToolResultMessage } from "@diffra-ai/ai/compat";
 import { afterEach, describe, expect, it } from "vitest";
+import type { ApprovalRequest } from "../../src/core/decisions.ts";
 import type { ExtensionUIContext } from "../../src/core/extensions/types.ts";
 import type { Settings } from "../../src/core/settings-manager.ts";
 import { createHarness, createTestUiContext, type Harness } from "./harness.ts";
@@ -14,10 +15,14 @@ describe("sandbox escalation in a session", () => {
 		while (harnesses.length > 0) harnesses.pop()?.cleanup();
 	});
 
-	async function setup(settings: Partial<Settings>, select: ExtensionUIContext["select"]) {
+	async function setup(
+		settings: Partial<Settings>,
+		select: ExtensionUIContext["select"],
+		ui: Partial<ExtensionUIContext> = {},
+	) {
 		const harness = await createHarness({ settings: { sandbox: { mode: "read-only" }, ...settings } });
 		harnesses.push(harness);
-		await harness.session.bindExtensions({ uiContext: createTestUiContext({ select }) });
+		await harness.session.bindExtensions({ uiContext: createTestUiContext({ select, ...ui }) });
 		harness.setResponses([
 			fauxAssistantMessage([fauxToolCall("write", { path: "notes.txt", content: "hello" })]),
 			fauxAssistantMessage("done"),
@@ -51,6 +56,21 @@ describe("sandbox escalation in a session", () => {
 		await harness.session.prompt("write notes");
 		expect(writeResult(harness).isError).toBe(true);
 		expect(existsSync(join(harness.tempDir, "notes.txt"))).toBe(false);
+	});
+
+	it("asks hosts that render approvals with the denied action", async () => {
+		const requests: ApprovalRequest[] = [];
+		const harness = await setup({ approvalMode: "default" }, async () => undefined, {
+			approve: async (request) => {
+				requests.push(request);
+				return { kind: "once" };
+			},
+		});
+		await harness.session.prompt("write notes");
+		expect(requests).toHaveLength(1);
+		expect(requests[0]).toMatchObject({ kind: "sandbox", action: { kind: "write" } });
+		expect(requests[0].title).toContain("The sandbox blocked writing");
+		expect(readFileSync(join(harness.tempDir, "notes.txt"), "utf-8")).toBe("hello");
 	});
 
 	it("never asks in yolo mode", async () => {

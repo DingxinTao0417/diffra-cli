@@ -16,6 +16,12 @@ import {
 	isApprovalMode,
 	readApprovalModeState,
 } from "../../core/approval-mode.ts";
+import {
+	type ApprovalAnswer,
+	type ApprovalCause,
+	type ApprovalRemember,
+	createToolCallApproval,
+} from "../../core/decisions.ts";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -36,7 +42,6 @@ import {
 	EXIT_PLAN_MODE_TOOL_NAME,
 	PLAN_NO_APPROVAL_MESSAGE,
 	type PolicyCall,
-	type Remember,
 	type SessionApprovals,
 } from "./policy.ts";
 
@@ -211,19 +216,23 @@ export function createApprovalExtension(): ExtensionFactory {
 					reason: `This ${call.toolName} call needs approval, but agents running in the background cannot ask the user, so it was denied. Run the agent in the foreground (run_in_background: false) to approve its calls.`,
 				};
 			}
-			return ask(decision, call, ctx, evaluate);
+			return ask(decision, call, event.toolCallId, ctx, evaluate);
 		});
 
 		/** Run the classifier; after repeated blocks or outages the user decides instead. */
 		async function classify(call: PolicyCall, ctx: ExtensionContext): Promise<ReviewedDecision> {
-			const manual: ReviewedDecision = {
+			const manual = (cause: ApprovalCause, title: string): ReviewedDecision => ({
 				kind: "ask",
-				title: `Auto mode cannot approve this ${call.toolName} call on its own. Allow it?\n\n  ${JSON.stringify(call.input).slice(0, 300)}`,
+				title,
+				cause,
 				remember: undefined,
-			};
+			});
 			if (unavailable >= MAX_UNAVAILABLE) {
 				unavailable = 0;
-				return manual;
+				return manual(
+					{ kind: "auto-unavailable" },
+					`Auto mode cannot approve this ${call.toolName} call on its own. Allow it?\n\n  ${JSON.stringify(call.input).slice(0, 300)}`,
+				);
 			}
 			const settings = diffra.getSettings();
 			const model = resolveFastModel(settings, ctx.modelRegistry, ctx.model);
@@ -255,10 +264,10 @@ export function createApprovalExtension(): ExtensionFactory {
 			blocks++;
 			if (blocks >= MAX_BLOCKS) {
 				blocks = 0;
-				return {
-					...manual,
-					title: `Auto mode blocked this ${MAX_BLOCKS} times in a row: ${verdict.reason}\n\nAllow this ${call.toolName} call?`,
-				};
+				return manual(
+					{ kind: "auto-blocked", reason: verdict.reason },
+					`Auto mode blocked this ${MAX_BLOCKS} times in a row: ${verdict.reason}\n\nAllow this ${call.toolName} call?`,
+				);
 			}
 			return {
 				kind: "block",
@@ -266,10 +275,14 @@ export function createApprovalExtension(): ExtensionFactory {
 			};
 		}
 
-		/** Ask the user, one dialog at a time; an earlier answer may already allow this call. */
+		/**
+		 * Ask the user, one dialog at a time; an earlier answer may already allow this call. Hosts that
+		 * render approvals get the structured request, others a `select`.
+		 */
 		async function ask(
-			decision: Extract<ApprovalDecision, { kind: "ask" }>,
+			decision: AskDecision,
 			call: PolicyCall,
+			toolCallId: string,
 			ctx: ExtensionContext,
 			evaluate: () => ApprovalDecision,
 		): Promise<ToolCallEventResult | undefined> {
@@ -288,42 +301,69 @@ export function createApprovalExtension(): ExtensionFactory {
 				if (current.kind === "allow") return undefined;
 				if (current.kind === "block") return { block: true, reason: current.reason };
 				const prompt = current.kind === "ask" ? current : decision;
-				const once = "Yes, allow once";
-				const always = prompt.remember ? rememberLabel(prompt.remember) : undefined;
-				const answer = await ctx.ui.select(prompt.title, [once, ...(always ? [always] : []), "No"], {
-					signal: ctx.signal,
-				});
-				if (answer === once) return undefined;
-				if (answer !== undefined && answer === always && prompt.remember) {
-					remember(prompt.remember);
+				const answer = ctx.ui.approve
+					? await ctx.ui.approve(
+							await createToolCallApproval(
+								{
+									title: prompt.title,
+									toolName: call.toolName,
+									toolCallId,
+									input: call.input,
+									cause: prompt.cause,
+									remember: prompt.remember,
+								},
+								diffra.getSettings(),
+								ctx,
+							),
+							{ signal: ctx.signal },
+						)
+					: await answerWithSelect(prompt, ctx);
+				if (answer?.kind === "once") return undefined;
+				if (answer?.kind === "always") {
+					if (prompt.remember) remember(prompt.remember);
 					return undefined;
 				}
-				return { block: true, reason: `The user denied this ${call.toolName} call.` };
+				const feedback = answer?.feedback?.trim();
+				return {
+					block: true,
+					reason: `The user denied this ${call.toolName} call.${feedback ? ` The user said: ${feedback}` : ""}`,
+				};
 			});
 			dialogs = turn.catch(() => undefined);
 			return turn;
 		}
 
-		function remember(choice: Remember): void {
+		function remember(choice: ApprovalRemember): void {
 			if (choice.kind === "tool") approvals.tools.add(choice.name);
 			else if (choice.kind === "shell") for (const root of choice.roots) approvals.shellRoots.add(root);
-			else diffra.setApprovalMode("auto-edit");
+			else approvals.edits = true;
 		}
 	};
 }
 
 /** A decision after the classifier ran: allow, block, or ask the user. */
 type ReviewedDecision = Exclude<ApprovalDecision, { kind: "classify" }>;
+type AskDecision = Extract<ApprovalDecision, { kind: "ask" }>;
 
 function newApprovals(): SessionApprovals {
-	return { tools: new Set(), shellRoots: new Set() };
+	return { tools: new Set(), shellRoots: new Set(), edits: false };
 }
 
-function rememberLabel(choice: Remember): string {
+/** Ask with `select`, for hosts that do not render approvals. */
+async function answerWithSelect(prompt: AskDecision, ctx: ExtensionContext): Promise<ApprovalAnswer | undefined> {
+	const once = "Yes, allow once";
+	const always = prompt.remember ? rememberLabel(prompt.remember) : undefined;
+	const answer = await ctx.ui.select(prompt.title, [once, ...(always ? [always] : []), "No"], { signal: ctx.signal });
+	if (answer === undefined) return undefined;
+	if (answer === once) return { kind: "once" };
+	return answer === always ? { kind: "always" } : { kind: "deny" };
+}
+
+function rememberLabel(choice: ApprovalRemember): string {
 	if (choice.kind === "tool") return `Yes, always allow ${choice.name} this session`;
 	if (choice.kind === "shell")
 		return `Yes, always allow ${choice.roots.map((root) => `\`${root}\``).join(", ")} commands this session`;
-	return "Yes, allow all edits (switch to Auto Edit)";
+	return "Yes, allow all edits this session";
 }
 
 function toPolicyCall(diffra: ExtensionAPI, event: ToolCallEvent): PolicyCall {

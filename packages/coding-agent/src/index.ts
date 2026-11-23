@@ -23,6 +23,7 @@ export {
 	parseSkillBlock,
 	type SessionStats,
 } from "./core/agent-session.ts";
+export { APPROVAL_MODE_INFO, APPROVAL_MODES, type ApprovalMode } from "./core/approval-mode.ts";
 export { readStoredCredential } from "./core/auth-storage.ts";
 export type { CacheWarmingDecision, CacheWarmingStatus } from "./core/cache-warmer.ts";
 // Compaction
@@ -49,7 +50,23 @@ export {
 	serializeConversation,
 	shouldCompact,
 } from "./core/compaction/index.ts";
+export type {
+	ApprovalAnswer,
+	ApprovalCause,
+	ApprovalRemember,
+	ApprovalRequest,
+	ApprovalSubject,
+	PlanApprovalAnswer,
+	PlanApprovalRequest,
+	Question,
+	QuestionAnswer,
+	QuestionOption,
+	QuestionsRequest,
+	SandboxApproval,
+	ToolCallApproval,
+} from "./core/decisions.ts";
 export { createEventBus, type EventBus, type EventBusController } from "./core/event-bus.ts";
+export { type ExplainedCall, type ExplainOptions, explainToolCall } from "./core/explain-tool-call.ts";
 // Extension system
 export type {
 	AfterProviderResponseEvent,
@@ -411,12 +428,18 @@ export {
 	type VirtualModelDefinition,
 	type VirtualModelStateData,
 } from "./core/virtual-models.ts";
+export type { ExitPlanModeDetails } from "./extensions/approval/exit-plan-mode.ts";
 // Built-in extensions. The CLI loads them; SDK sessions add them to their extension factories.
 export { type CodemodeExtensionOptions, createCodemodeExtension } from "./extensions/codemode/index.ts";
 export type { CodemodeStoreEntryData, CodemodeToolDetails } from "./extensions/codemode/tool.ts";
 export { builtInExtensions } from "./extensions/index.ts";
 export type { LoadedMcpConfig, McpExposure, McpServerConfig, McpServerEntry } from "./extensions/mcp/config.ts";
 export { createMcpExtension, type McpExtensionOptions, type McpTransportFactory } from "./extensions/mcp/index.ts";
+export {
+	ASK_USER_QUESTION_TOOL_NAME,
+	type AskUserQuestionDetails,
+	createQuestionsExtension,
+} from "./extensions/questions/index.ts";
 export { createToolSearchExtension } from "./extensions/tool-search/index.ts";
 // Main entry point
 export { type MainOptions, main } from "./main.ts";

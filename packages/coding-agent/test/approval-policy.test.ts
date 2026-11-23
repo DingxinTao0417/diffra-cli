@@ -53,7 +53,7 @@ describe("classifyShellCommand", () => {
 });
 
 describe("decide", () => {
-	const approvals = (): SessionApprovals => ({ tools: new Set(), shellRoots: new Set() });
+	const approvals = (): SessionApprovals => ({ tools: new Set(), shellRoots: new Set(), edits: false });
 	const call = (
 		toolName: string,
 		input: Record<string, unknown> = {},
@@ -81,6 +81,7 @@ describe("decide", () => {
 		});
 		expect(decide("plan", call("bash", { command: "npm test" }), approvals(), options)).toMatchObject({
 			kind: "ask",
+			cause: { kind: "plan-mode" },
 			remember: undefined,
 		});
 		const edit = decide("plan", call("edit", { path: "a.ts" }), approvals(), options);
@@ -95,6 +96,7 @@ describe("decide", () => {
 		expect(decide("default", call("read"), granted, options).kind).toBe("allow");
 		expect(decide("default", call("edit", { path: "a.ts" }), granted, options)).toMatchObject({
 			kind: "ask",
+			cause: { kind: "mode", mode: "default" },
 			remember: { kind: "edits" },
 		});
 		expect(decide("default", call("bash", { command: "npm test" }), granted, options)).toMatchObject({
@@ -106,6 +108,14 @@ describe("decide", () => {
 		expect(decide("default", call("web_fetch"), granted, options).kind).toBe("ask");
 		granted.tools.add("web_fetch");
 		expect(decide("default", call("web_fetch"), granted, options).kind).toBe("allow");
+	});
+
+	it("allows edits when the user allowed them for the session, in any asking mode", () => {
+		const granted = { ...approvals(), edits: true };
+		expect(decide("default", call("edit", { path: "a.ts" }), granted, options).kind).toBe("allow");
+		expect(decide("auto", call("write", { path: "../outside.ts" }), granted, options).kind).toBe("allow");
+		expect(decide("plan", call("edit", { path: "a.ts" }), granted, options).kind).toBe("block");
+		expect(decide("default", call("bash", { command: "npm test" }), granted, options).kind).toBe("ask");
 	});
 
 	it("allows edits in auto-edit mode but still asks for commands", () => {

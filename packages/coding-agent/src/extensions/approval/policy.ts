@@ -6,6 +6,7 @@
 import { realpathSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import type { ApprovalMode } from "../../core/approval-mode.ts";
+import type { ApprovalCause, ApprovalRemember } from "../../core/decisions.ts";
 import { classifyShellCommand, commandRoots } from "./shell-safety.ts";
 
 export const EXIT_PLAN_MODE_TOOL_NAME = "exit_plan_mode";
@@ -20,19 +21,17 @@ export interface PolicyCall {
 	openWorldHint: boolean;
 }
 
-/** Approvals the user granted for the rest of the session. */
+/** Approvals the user granted for the rest of the session; `edits` allows edits without changing the mode. */
 export interface SessionApprovals {
 	tools: Set<string>;
 	shellRoots: Set<string>;
+	edits: boolean;
 }
-
-/** What "allow always" remembers when the user picks it. */
-export type Remember = { kind: "tool"; name: string } | { kind: "shell"; roots: string[] } | { kind: "edits" };
 
 export type ApprovalDecision =
 	| { kind: "allow" }
 	| { kind: "block"; reason: string }
-	| { kind: "ask"; title: string; remember: Remember | undefined }
+	| { kind: "ask"; title: string; cause: ApprovalCause; remember: ApprovalRemember | undefined }
 	| { kind: "classify" };
 
 /** Tools that only read local state; they never need approval. */
@@ -69,7 +68,12 @@ export function decide(
 			const safety = classifyShellCommand(command);
 			if (safety === "read-only") return { kind: "allow" };
 			if (safety === "state-modifying") return { kind: "block", reason: PLAN_WRITE_BLOCK_MESSAGE };
-			return { kind: "ask", title: `Plan mode: run this command once?\n\n  ${command}`, remember: undefined };
+			return {
+				kind: "ask",
+				title: `Plan mode: run this command once?\n\n  ${command}`,
+				cause: { kind: "plan-mode" },
+				remember: undefined,
+			};
 		}
 		return {
 			kind: "block",
@@ -78,11 +82,12 @@ export function decide(
 	}
 
 	if (EDIT_TOOLS.has(call.toolName)) {
-		if (mode === "auto-edit") return { kind: "allow" };
+		if (mode === "auto-edit" || approvals.edits) return { kind: "allow" };
 		if (mode === "auto") return isWorkspaceEdit(call.input, options.cwd) ? { kind: "allow" } : { kind: "classify" };
 		return {
 			kind: "ask",
 			title: `Allow ${call.toolName}: ${String(call.input.path ?? "")}?`,
+			cause: { kind: "mode", mode },
 			remember: { kind: "edits" },
 		};
 	}
@@ -96,7 +101,12 @@ export function decide(
 				? { kind: "allow" }
 				: { kind: "classify" };
 		}
-		return { kind: "ask", title: `Allow ${call.toolName}?\n\n  ${command}`, remember: { kind: "shell", roots } };
+		return {
+			kind: "ask",
+			title: `Allow ${call.toolName}?\n\n  ${command}`,
+			cause: { kind: "mode", mode },
+			remember: { kind: "shell", roots },
+		};
 	}
 
 	if (approvals.tools.has(call.toolName)) return { kind: "allow" };
@@ -104,6 +114,7 @@ export function decide(
 	return {
 		kind: "ask",
 		title: `Allow ${call.toolName}?\n\n  ${summarizeInput(call.input)}`,
+		cause: { kind: "mode", mode },
 		remember: { kind: "tool", name: call.toolName },
 	};
 }

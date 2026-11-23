@@ -1642,10 +1642,13 @@ export class AgentSession {
 			request.kind === "command"
 				? `this command:\n\n  ${request.command.slice(0, 300)}`
 				: `writing ${request.path}:\n\n  ${request.reason}`;
+		const title = `The sandbox blocked ${action}\n\nRun it without the sandbox?`;
+		if (ctx.ui.approve) {
+			const answer = await ctx.ui.approve({ kind: "sandbox", title, action: request }, { signal: ctx.signal });
+			return answer?.kind === "once";
+		}
 		const yes = "Yes, run it without the sandbox once";
-		const answer = await ctx.ui.select(`The sandbox blocked ${action}\n\nRun it without the sandbox?`, [yes, "No"], {
-			signal: ctx.signal,
-		});
+		const answer = await ctx.ui.select(title, [yes, "No"], { signal: ctx.signal });
 		return answer === yes;
 	}
 

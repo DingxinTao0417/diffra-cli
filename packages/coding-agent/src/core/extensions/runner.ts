@@ -582,8 +582,23 @@ export class ExtensionRunner {
 	}
 
 	private wrapUIPromptContext(ui: ExtensionUIContext): ExtensionUIContext {
+		const { approve, askQuestions, approvePlan } = ui;
 		return {
 			...ui,
+			...(approve && {
+				approve: (request, opts) =>
+					this.withUIPrompt("approval", request.title, () => approve.call(ui, request, opts)),
+			}),
+			...(askQuestions && {
+				askQuestions: (request, opts) =>
+					this.withUIPrompt("questions", request.questions[0]?.question, () =>
+						askQuestions.call(ui, request, opts),
+					),
+			}),
+			...(approvePlan && {
+				approvePlan: (request, opts) =>
+					this.withUIPrompt("plan-approval", undefined, () => approvePlan.call(ui, request, opts)),
+			}),
 			select: (title, options, opts) => this.withUIPrompt("select", title, () => ui.select(title, options, opts)),
 			confirm: (title, message, opts) => this.withUIPrompt("confirm", title, () => ui.confirm(title, message, opts)),
 			input: (title, placeholder, opts) =>

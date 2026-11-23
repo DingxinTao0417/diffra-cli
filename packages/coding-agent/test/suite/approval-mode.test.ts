@@ -1,10 +1,18 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { AgentTool } from "@diffra-ai/agent-core";
 import { fauxAssistantMessage, fauxToolCall, type TranscriptContext } from "@diffra-ai/ai";
 import type { ToolResultMessage } from "@diffra-ai/ai/compat";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
 import { APPROVAL_MODE_ENTRY } from "../../src/core/approval-mode.ts";
-import type { ExtensionUIContext } from "../../src/core/extensions/types.ts";
+import type {
+	ApprovalAnswer,
+	ApprovalRequest,
+	PlanApprovalAnswer,
+	PlanApprovalRequest,
+} from "../../src/core/decisions.ts";
+import type { ExtensionFactory, ExtensionUIContext } from "../../src/core/extensions/types.ts";
 import { SessionManager } from "../../src/core/session-manager.ts";
 import type { Settings } from "../../src/core/settings-manager.ts";
 import { createApprovalExtension } from "../../src/extensions/approval/index.ts";
@@ -45,14 +53,21 @@ describe("approval modes", () => {
 	});
 
 	async function setup(
-		options: { settings?: Partial<Settings>; ui?: Partial<ExtensionUIContext>; sessionManager?: SessionManager } = {},
+		options: {
+			settings?: Partial<Settings>;
+			ui?: Partial<ExtensionUIContext>;
+			sessionManager?: SessionManager;
+			models?: Array<{ id: string; reasoning?: boolean }>;
+			extraExtensions?: ExtensionFactory[];
+		} = {},
 	) {
 		const ran: string[] = [];
 		const harness = await createHarness({
 			tools: stubTools(ran),
 			settings: options.settings,
 			sessionManager: options.sessionManager,
-			extensionFactories: [createApprovalExtension()],
+			models: options.models,
+			extensionFactories: [createApprovalExtension(), ...(options.extraExtensions ?? [])],
 		});
 		harnesses.push(harness);
 		await harness.session.bindExtensions({ uiContext: createTestUiContext(options.ui) });
@@ -177,8 +192,8 @@ describe("approval modes", () => {
 		expect(ran).toEqual(['bash:{"command":"npm test"}', 'bash:{"command":"npm run build"}', 'read:{"path":"a.ts"}']);
 	});
 
-	it("blocks a denied call and switches to auto-edit when all edits are allowed", async () => {
-		const answers = ["No", "Yes, allow all edits (switch to Auto Edit)"];
+	it("blocks a denied call and allows all edits for the session without changing the mode", async () => {
+		const answers = ["No", "Yes, allow all edits this session"];
 		const { harness, ran } = await setup({
 			settings: { approvalMode: "default" },
 			ui: { select: async () => answers.shift() },
@@ -192,8 +207,177 @@ describe("approval modes", () => {
 		await harness.session.prompt("go");
 		const [denied] = results(harness);
 		expect(resultText(denied)).toContain("The user denied this bash call.");
-		expect(harness.session.approvalMode).toBe("auto-edit");
+		expect(harness.session.approvalMode).toBe("default");
 		expect(ran).toEqual(['edit:{"path":"a.ts"}', 'write:{"path":"b.ts"}']);
+	});
+
+	it("sends hosts that render approvals the call's subject, cause and remember choice", async () => {
+		const requests: ApprovalRequest[] = [];
+		const answers: ApprovalAnswer[] = [{ kind: "always" }, { kind: "deny", feedback: "keep a.txt" }];
+		const { harness, ran } = await setup({
+			settings: { approvalMode: "default" },
+			ui: {
+				approve: async (request) => {
+					requests.push(request);
+					return answers.shift();
+				},
+			},
+		});
+		writeFileSync(join(harness.tempDir, "a.txt"), "one\n");
+		harness.setResponses([
+			call("bash", { command: "npm test" }),
+			call("bash", { command: "npm run build" }),
+			call("write", { path: "a.txt", content: "two\n" }),
+			fauxAssistantMessage("done"),
+		]);
+		await harness.session.prompt("go");
+		expect(requests).toHaveLength(2);
+		expect(requests[0]).toMatchObject({
+			kind: "tool-call",
+			toolName: "bash",
+			subject: { kind: "command", command: "npm test" },
+			cause: { kind: "mode", mode: "default" },
+			remember: { kind: "shell", roots: ["npm"] },
+		});
+		const write = requests[1];
+		expect(write).toMatchObject({ kind: "tool-call", remember: { kind: "edits" } });
+		const subject = write.kind === "tool-call" ? write.subject : undefined;
+		expect(subject?.kind === "edit" && subject.path).toBe("a.txt");
+		expect(subject?.kind === "edit" && subject.diff).toContain("-one\n+two");
+		expect(ran).toEqual(['bash:{"command":"npm test"}', 'bash:{"command":"npm run build"}']);
+		expect(resultText(results(harness)[2])).toBe("The user denied this write call. The user said: keep a.txt");
+	});
+
+	it("explains a pending call with the fast model, in the language the host asks for", async () => {
+		let explanation = "";
+		const { harness } = await setup({
+			settings: { approvalMode: "default" },
+			ui: {
+				approve: async (request) => {
+					if (request.kind === "tool-call") explanation = await request.explain({ language: "Chinese" });
+					return { kind: "once" };
+				},
+			},
+		});
+		const explainRequests: string[] = [];
+		harness.setResponses([
+			call("bash", { command: "npm test" }),
+			(context) => {
+				explainRequests.push(JSON.stringify(context));
+				return fauxAssistantMessage("Runs the project's tests.");
+			},
+			fauxAssistantMessage("done"),
+		]);
+		await harness.session.prompt("go");
+		expect(explanation).toBe("Runs the project's tests.");
+		expect(explainRequests[0]).toContain("Answer in Chinese.");
+		expect(explainRequests[0]).toContain("npm test");
+	});
+
+	it("tells hosts when auto mode hands a call to the user", async () => {
+		const causes: unknown[] = [];
+		const { harness } = await setup({
+			settings: { approvalMode: "auto" },
+			ui: {
+				approve: async (request) => {
+					if (request.kind === "tool-call") causes.push(request.cause);
+					return { kind: "once" };
+				},
+			},
+		});
+		harness.setResponses([
+			call("bash", { command: "npm test" }),
+			fauxAssistantMessage("not json"),
+			call("bash", { command: "npm test" }),
+			fauxAssistantMessage("still not json"),
+			call("bash", { command: "npm test" }),
+			fauxAssistantMessage("done"),
+		]);
+		await harness.session.prompt("go");
+		expect(causes).toEqual([{ kind: "auto-unavailable" }]);
+	});
+
+	it("asks hosts that render plan approvals, saves the plan, and switches model, thinking and mode", async () => {
+		const requests: PlanApprovalRequest[] = [];
+		const { harness } = await setup({
+			models: [{ id: "main" }, { id: "builder", reasoning: true }],
+			ui: {
+				approvePlan: async (request) => {
+					requests.push(request);
+					return {
+						kind: "approve",
+						mode: "auto",
+						goal: false,
+						model: { provider: harness.getModel().provider, id: "builder" },
+						thinkingLevel: "high",
+					};
+				},
+			},
+		});
+		harness.session.setApprovalMode("plan");
+		const plan = "# IPC layer\n1. Edit a.ts";
+		harness.setResponses([call("exit_plan_mode", { plan }), fauxAssistantMessage("done")]);
+		await harness.session.prompt("plan it");
+		expect(requests).toHaveLength(1);
+		expect(requests[0]).toMatchObject({ plan, previousMode: "yolo", canRunAsGoal: false });
+		const planFile = join(harness.tempDir, ".diffra", "plans", "ipc-layer.md");
+		expect(requests[0].planFile).toBe(planFile);
+		expect(readFileSync(planFile, "utf-8")).toBe(plan);
+		expect(harness.session.approvalMode).toBe("auto");
+		expect(harness.session.model?.id).toBe("builder");
+		expect(harness.session.thinkingLevel).toBe("high");
+		expect(results(harness)[0].details).toEqual({ approved: true, mode: "auto", goal: false });
+	});
+
+	it("follows the plan file when the user edited it before approving", async () => {
+		const { harness } = await setup({
+			ui: {
+				approvePlan: async (request) => {
+					if (request.planFile) writeFileSync(request.planFile, "1. Edit b.ts instead");
+					return { kind: "approve", mode: "default", goal: false, model: undefined, thinkingLevel: undefined };
+				},
+			},
+		});
+		harness.session.setApprovalMode("plan");
+		harness.setResponses([call("exit_plan_mode", { plan: "1. Edit a.ts" }), fauxAssistantMessage("done")]);
+		await harness.session.prompt("plan it");
+		expect(resultText(results(harness)[0])).toContain(
+			"The user edited the plan before approving it. Follow this version:\n\n1. Edit b.ts instead",
+		);
+	});
+
+	it("passes plan feedback back to the model and can start the plan as a goal", async () => {
+		const goals: string[] = [];
+		const answers: PlanApprovalAnswer[] = [
+			{ kind: "keep-planning", feedback: "smaller steps" },
+			{ kind: "approve", mode: "default", goal: true, model: undefined, thinkingLevel: undefined },
+		];
+		const canRunAsGoal: boolean[] = [];
+		const { harness } = await setup({
+			extraExtensions: [
+				(diffra) => {
+					diffra.registerCommand("goal", { handler: async (args) => void goals.push(args) });
+				},
+			],
+			ui: {
+				approvePlan: async (request) => {
+					canRunAsGoal.push(request.canRunAsGoal);
+					return answers.shift();
+				},
+			},
+		});
+		harness.session.setApprovalMode("plan");
+		harness.setResponses([
+			call("exit_plan_mode", { plan: "1. Edit" }),
+			call("exit_plan_mode", { plan: "1. Edit\n2. Test" }),
+			fauxAssistantMessage("done"),
+		]);
+		await harness.session.prompt("plan it");
+		expect(canRunAsGoal).toEqual([true, true]);
+		expect(resultText(results(harness)[0])).toContain("The user wants to keep planning and said: smaller steps");
+		expect(harness.session.approvalMode).toBe("default");
+		const planFile = join(harness.tempDir, ".diffra", "plans", "1-edit.md");
+		expect(goals).toEqual([`set Carry out the approved plan (saved in ${planFile}): 1. Edit\n2. Test`]);
 	});
 
 	it("blocks calls that need approval when there is no UI", async () => {

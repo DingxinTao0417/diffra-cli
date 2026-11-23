@@ -62,6 +62,14 @@ import type { ApprovalMode } from "../approval-mode.ts";
 import type { BashResult } from "../bash-executor.ts";
 import type { CacheWarmingDecisionEvent, CacheWarmingDecisionEventResult } from "../cache-warmer.ts";
 import type { CompactionPreparation, CompactionResult } from "../compaction/index.ts";
+import type {
+	ApprovalAnswer,
+	ApprovalRequest,
+	PlanApprovalAnswer,
+	PlanApprovalRequest,
+	QuestionAnswer,
+	QuestionsRequest,
+} from "../decisions.ts";
 import type { EventBus } from "../event-bus.ts";
 import type { ExecOptions, ExecResult } from "../exec.ts";
 import type { ReadonlyFooterDataProvider } from "../footer-data-provider.ts";
@@ -172,6 +180,24 @@ export interface ExtensionUIContext {
 
 	/** Show a text input dialog. */
 	input(title: string, placeholder?: string, opts?: ExtensionUIDialogOptions): Promise<string | undefined>;
+
+	/**
+	 * Ask for an approval, with what it is about. Optional: hosts that render approvals implement it;
+	 * without it, extensions ask with `select`. Resolves undefined when dismissed, which denies.
+	 */
+	approve?(request: ApprovalRequest, opts?: ExtensionUIDialogOptions): Promise<ApprovalAnswer | undefined>;
+
+	/**
+	 * Ask the agent's questions. Optional, like `approve`; without it, the question tool asks with
+	 * `select` and `input`. Resolves with one answer per question, or undefined when dismissed.
+	 */
+	askQuestions?(request: QuestionsRequest, opts?: ExtensionUIDialogOptions): Promise<QuestionAnswer[] | undefined>;
+
+	/**
+	 * Ask the user to approve a plan. Optional, like `approve`; without it, `exit_plan_mode` asks with
+	 * `select`. Resolves undefined when dismissed, which keeps planning.
+	 */
+	approvePlan?(request: PlanApprovalRequest, opts?: ExtensionUIDialogOptions): Promise<PlanApprovalAnswer | undefined>;
 
 	/** Show a notification to the user. */
 	notify(message: string, type?: "info" | "warning" | "error"): void;
@@ -1059,7 +1085,15 @@ export interface AgentSettledEvent {
 	aborted: boolean;
 }
 
-export type UIPromptKind = "select" | "confirm" | "input" | "editor" | "custom";
+export type UIPromptKind =
+	| "select"
+	| "confirm"
+	| "input"
+	| "editor"
+	| "custom"
+	| "approval"
+	| "questions"
+	| "plan-approval";
 
 /** Fired when Diffra starts waiting on a blocking user-facing extension UI prompt. */
 export interface UIPromptStartEvent {

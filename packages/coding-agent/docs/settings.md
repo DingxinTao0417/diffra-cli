@@ -57,7 +57,7 @@ See [Choose a Model](models.md) for model selection and thinking controls.
 | `ui.hideBuiltinWorktreeIndicator` | boolean | `false` | Hide the active worktree in the footer. |
 | `webSearch` | object | unset | Search backend of `web_search`: `enabled`, `model`, `webExtractor`, `timeoutMs`, `maxPerSession`, and `allowedHosts`. See [Fetch and Search the Web](web-tools.md#settings). |
 
-Available built-in tools are `read`, `bash`, `powershell`, `edit`, `write`, `grep`, `find`, and `ls`. Built-in extensions add `web_fetch` and the scheduling tools `cron_create`, `cron_list`, `cron_delete`, and `loop_wakeup`, and `enter_worktree` and `exit_worktree`, active by default, and `web_search`, active while a search backend is available (see [Fetch and Search the Web](web-tools.md)). `defaultTools` can also name `codemode`, `tool_search`, and `todo_write`, which built-in extensions register inactive, and other extension tools registered inactive.
+Available built-in tools are `read`, `bash`, `powershell`, `edit`, `write`, `grep`, `find`, and `ls`. Built-in extensions add `web_fetch` and the scheduling tools `cron_create`, `cron_list`, `cron_delete`, and `loop_wakeup`, `enter_worktree` and `exit_worktree`, and `ask_user_question`, active by default, and `web_search`, active while a search backend is available (see [Fetch and Search the Web](web-tools.md)). `defaultTools` can also name `codemode`, `tool_search`, and `todo_write`, which built-in extensions register inactive, and other extension tools registered inactive.
 
 A list of only `+name` and `-name` entries changes the inherited selection instead of replacing it. For example, this enables `codemode` next to the default tools:
 

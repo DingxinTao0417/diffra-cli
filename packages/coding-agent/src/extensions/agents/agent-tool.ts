@@ -28,6 +28,7 @@ export const TASK_STOP_TOOL_NAME = "task_stop";
 const EXCLUDED_FROM_SUBAGENTS = new Set([
 	"todo_write",
 	"exit_plan_mode",
+	"ask_user_question",
 	"get_goal",
 	"update_goal",
 	"enter_worktree",

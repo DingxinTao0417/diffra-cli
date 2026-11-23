@@ -696,7 +696,7 @@ If the run is aborted while `agent_before_settle` handlers are running, valid re
 
 #### ui_prompt_start / ui_prompt_end
 
-Notification-only lifecycle events for blocking user-facing extension UI prompts. They fire around `ctx.ui.select()`, `ctx.ui.confirm()`, `ctx.ui.input()`, `ctx.ui.editor()`, and `ctx.ui.custom()` so host/status integrations can report "waiting for user" instead of just "running".
+Notification-only lifecycle events for blocking user-facing extension UI prompts. They fire around `ctx.ui.select()`, `ctx.ui.confirm()`, `ctx.ui.input()`, `ctx.ui.editor()`, `ctx.ui.custom()`, and the structured decisions `ctx.ui.approve()`, `ctx.ui.askQuestions()` and `ctx.ui.approvePlan()` so host/status integrations can report "waiting for user" instead of just "running".
 
 Nested or overlapping prompts are coalesced into one outer waiting span. Handlers are invoked best-effort and are not awaited before showing or closing the prompt.
 
@@ -2860,6 +2860,25 @@ const text = await ctx.ui.editor("Edit:", "prefilled text");
 // Notification (non-blocking)
 ctx.ui.notify("Done!", "info");  // "info" | "warning" | "error"
 ```
+
+#### Structured decisions
+
+Approvals, the agent's questions and plan approvals reach hosts that can render them as structured requests. A host implements the optional `ctx.ui` methods it supports; where one is missing, the built-in extensions fall back to `select`, `confirm` and `input`, so the TUI and RPC mode work unchanged.
+
+```typescript
+interface ExtensionUIContext {
+  // ...
+  approve?(request: ApprovalRequest, opts?): Promise<ApprovalAnswer | undefined>;
+  askQuestions?(request: QuestionsRequest, opts?): Promise<QuestionAnswer[] | undefined>;
+  approvePlan?(request: PlanApprovalRequest, opts?): Promise<PlanApprovalAnswer | undefined>;
+}
+```
+
+- `approve` gets a tool call (`kind: "tool-call"`) with its `subject` (a shell command, an edit with its unified diff, or another tool), its `cause` (the approval mode, plan mode, auto mode blocking or unable to review, or a PreToolUse hook), the `remember` choice "always" would apply, and `explain({ language })`, which explains the call with the fast model. It also gets sandbox escalations (`kind: "sandbox"`). The answer is `once`, `always`, or `deny` with optional feedback for the model; undefined denies.
+- `askQuestions` gets the questions of the built-in `ask_user_question` tool; each answer is chosen option labels, the user's own text, or no preference. Undefined means the user dismissed them.
+- `approvePlan` gets the plan of `exit_plan_mode`, its file in `.diffra/plans/` (edits the user makes to it before approving reach the model), the mode before plan mode and whether `/goal` is available. The answer approves it (mode, run as a goal, model, thinking level) or keeps planning with optional feedback.
+
+Extensions can use these methods for their own decisions; check that the host implements one before calling it. They emit `ui_prompt_start` and `ui_prompt_end` like the dialogs, with the kinds `approval`, `questions` and `plan-approval`.
 
 #### Timed Dialogs with Countdown
 

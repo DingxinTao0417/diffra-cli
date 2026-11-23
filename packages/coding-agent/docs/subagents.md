@@ -58,7 +58,7 @@ The system prompt must be at least 10 characters long. Files that fail to load a
 | `subagent_type` | no | The agent to use; `general-purpose` when omitted |
 | `run_in_background` | no | `false` waits for the answer; `true` returns at once |
 
-A subagent never gets `todo_write`, `exit_plan_mode`, or `task_stop`. It gets `agent` only while it may nest: subagents can start subagents up to `agents.maxSubagentDepth` levels (default 5); `1` stops nesting. Nested agents always run in the foreground.
+A subagent never gets `todo_write`, `exit_plan_mode`, `ask_user_question`, or `task_stop`. It gets `agent` only while it may nest: subagents can start subagents up to `agents.maxSubagentDepth` levels (default 5); `1` stops nesting. Nested agents always run in the foreground.
 
 Without a limit in its definition, a subagent runs until it answers. Its answer becomes the tool result. When it stops early, the result says why and includes what it produced, for example `Subagent did not complete (terminate mode: MAX_TURNS). It ran out of turns, ...`. Its model usage counts toward the session's usage.
 

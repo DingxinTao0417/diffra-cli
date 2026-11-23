@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- "Yes, allow all edits this session" in an approval dialog now allows edits for the rest of the session without switching to `auto-edit`; the approval mode stays as it was.
+
+### Added
+
+- Structured decisions for hosts that render them: the optional `ExtensionUIContext` methods `approve`, `askQuestions` and `approvePlan`. Approvals carry the command or the edit's diff, why the call needs approval (mode, plan mode, auto mode, PreToolUse hook, sandbox), the "always" choice and an `explain()` on the fast model; denials can carry feedback for the model. Plan approvals carry the plan and its file in the project's `.diffra/plans/`, which the user may edit before approving, and can run the plan as a goal and switch the model and thinking level. Without these methods the built-in extensions ask with `select`, `confirm` and `input` as before.
+- `ask_user_question`, a built-in tool with which the model asks one to four questions with options and an optional recommendation; the user picks options, answers freely or has no preference, and the answers stay in the transcript. It is allowed in every approval mode, including plan mode, and subagents do not get it.
+- `explainToolCall()` explains a tool call in plain language with a given model.
+- The SDK exports `ApprovalMode`, `APPROVAL_MODES` and `APPROVAL_MODE_INFO`.
+
 ## [0.1.4] - 2026-11-22
 
 ### Added

@@ -6,6 +6,8 @@ import { fauxAssistantMessage, fauxToolCall, type TranscriptContext } from "@dif
 import type { ToolResultMessage } from "@diffra-ai/ai/compat";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ApprovalAnswer, ApprovalRequest } from "../../src/core/decisions.ts";
+import type { ExtensionUIContext } from "../../src/core/extensions/types.ts";
 import type { Settings } from "../../src/core/settings-manager.ts";
 import { createHooksExtension } from "../../src/extensions/hooks/index.ts";
 import { createHarness, createTestUiContext, type Harness } from "./harness.ts";
@@ -31,7 +33,7 @@ describe("hooks", () => {
 		return { type: "command" as const, command: `node "${path}"`, timeout: 20 };
 	};
 
-	async function setup(hooks: Settings["hooks"]) {
+	async function setup(hooks: Settings["hooks"], ui: Partial<ExtensionUIContext> = {}) {
 		const ran: string[] = [];
 		const parameters = Type.Object({ command: Type.String() });
 		const bash: AgentTool<typeof parameters> = {
@@ -52,7 +54,7 @@ describe("hooks", () => {
 		});
 		harnesses.push(harness);
 		await harness.session.bindExtensions({
-			uiContext: createTestUiContext({ notify: (message) => notices.push(message) }),
+			uiContext: createTestUiContext({ notify: (message) => notices.push(message), ...ui }),
 		});
 		return { harness, ran, notices };
 	}
@@ -90,6 +92,41 @@ describe("hooks", () => {
 		await harness.session.prompt("go");
 		expect(toolText(harness)[0]).toContain("Blocked by PreToolUse hook: no rm");
 		expect(ran).toEqual(["ls -la"]);
+	});
+
+	it("asks hosts that render approvals when a PreToolUse hook asks", async () => {
+		const requests: ApprovalRequest[] = [];
+		const answers: ApprovalAnswer[] = [{ kind: "deny" }, { kind: "once" }];
+		const { harness, ran } = await setup(
+			{
+				PreToolUse: [
+					{
+						hooks: [
+							script(
+								"ask.js",
+								`console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "touches the release" } }));`,
+							),
+						],
+					},
+				],
+			},
+			{
+				approve: async (request) => {
+					requests.push(request);
+					return answers.shift();
+				},
+			},
+		);
+		harness.setResponses([bashCall("npm publish"), bashCall("npm pack"), fauxAssistantMessage("done")]);
+		await harness.session.prompt("go");
+		expect(requests[0]).toMatchObject({
+			kind: "tool-call",
+			subject: { kind: "command", command: "npm publish" },
+			cause: { kind: "hook", reason: "touches the release" },
+			remember: undefined,
+		});
+		expect(toolText(harness)[0]).toContain("The user denied this bash call after a PreToolUse hook asked.");
+		expect(ran).toEqual(["npm pack"]);
 	});
 
 	it("appends PostToolUse context to the tool result", async () => {
