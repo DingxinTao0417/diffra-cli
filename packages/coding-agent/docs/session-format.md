@@ -173,6 +173,8 @@ Use `customType` to identify your extension's entries on reload. Interactive mod
 
 Diffra stores [virtual model](virtual-models.md) router state as custom entries with `customType` `diffra.virtual-model-state` and `data` `{ provider, modelId, state }`.
 
+Diffra records the files a turn's `edit` and `write` calls changed (see [Undoing a turn's file changes](sdk.md#turn-file-changes)) as custom entries with `customType` `diffra.turn-files` and `data` `{ turnId, snapshotDir?, files }`. Each file has `path`, `additions`, `deletions`, and `before` and `after` states: `{ "kind": "missing" }`, `{ "kind": "snapshot", "sha256" }` for content stored as the file `<snapshotDir>/<sha256>`, or `{ "kind": "too-large", "size" }`. `snapshotDir` is the absolute path of the `.snapshots` folder next to the session file that recorded the turn, and is absent for in-memory sessions. An undo appends `diffra.turn-files-undo` with `data` `{ turnId }`.
+
 ### CustomMessageEntry
 
 Extension-injected messages that DO participate in LLM context.

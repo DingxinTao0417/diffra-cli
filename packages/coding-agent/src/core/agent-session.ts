@@ -159,8 +159,20 @@ import {
 	normalizeBuildSystemPromptOptions,
 } from "./system-prompt.ts";
 import { type BashOperations, createLocalBashOperations } from "./tools/bash.ts";
+import { defaultEditOperations } from "./tools/edit.ts";
 import { createAllToolDefinitions } from "./tools/index.ts";
 import { createToolDefinitionFromAgentTool } from "./tools/tool-definition-wrapper.ts";
+import { defaultWriteOperations } from "./tools/write.ts";
+import {
+	readTurnFileChanges,
+	recordTurnFileWrites,
+	TURN_FILES_ENTRY,
+	TURN_FILES_UNDO_ENTRY,
+	type TurnFileChanges,
+	TurnFileRecorder,
+	type UndoTurnResult,
+	undoTurnFiles,
+} from "./turn-files.ts";
 import { addUsageToTotals, combineUsage, createUsageTotals } from "./usage-totals.ts";
 import {
 	findLatestResponse,
@@ -233,6 +245,8 @@ export type AgentSessionEvent =
 	  }
 	| { type: "compaction_start"; reason: "manual" | "threshold" | "overflow" }
 	| { type: "entry_appended"; entry: SessionEntry }
+	/** The record of the files a turn changed was written, or the turn was undone; `turn` is its current state. */
+	| { type: "turn_files"; turn: TurnFileChanges }
 	| { type: "session_info_changed"; name: string | undefined }
 	| { type: "thinking_level_changed"; level: ThinkingLevel }
 	| {
@@ -464,6 +478,11 @@ export class AgentSession {
 	// Bash execution state
 	private readonly _bashAbortControllers = new Set<AbortController>();
 	private _pendingBashMessages: BashExecutionMessage[] = [];
+
+	/** Collects the files the edit and write tools change while a run is active. */
+	private _turnFileRecorder: TurnFileRecorder | undefined;
+	/** Settles after the last `undoTurn()` call, which the next call waits for. */
+	private _turnUndoQueue: Promise<unknown> = Promise.resolve();
 
 	// Extension system
 	private _extensionRunner!: ExtensionRunner;
@@ -2015,6 +2034,11 @@ export class AgentSession {
 		// The run records the loadout in the transcript; restored tools that did not register by now
 		// are dropped, so a tool that never registers does not stay pending.
 		this._pendingToolNames.clear();
+		// The entry of the starting message names the turn whose file changes the run records.
+		const startMessage =
+			trigger.messageType === "custom" ? trigger.message : messages.find((message) => message.role === "user");
+		const turnFiles = new TurnFileRecorder();
+		this._turnFileRecorder = turnFiles;
 		try {
 			await this.agent.prompt(messages);
 			while (!this._agentRunAbortRequested) {
@@ -2031,8 +2055,10 @@ export class AgentSession {
 			if (this._agentRunAbortRequested) this._finishCancelledRetry();
 			this._failedResponse = undefined;
 			this._runSystemPromptOptions = undefined;
+			this._turnFileRecorder = undefined;
 			this._flushPendingBashMessages();
 			this._flushPendingCustomMessages();
+			await this._recordTurnFiles(turnFiles, startMessage);
 			await this._emitAgentSettled();
 		}
 	}
@@ -3864,6 +3890,9 @@ export class AgentSession {
 			policy: (cwd) => resolveSandboxPolicy(this.settingsManager.getSandboxSettings(), cwd),
 			escalate: (request, ctx) => this._approveUnsandboxed(request, ctx),
 		};
+		// Writes are the one point every edit and write call that changes a file passes, and only those:
+		// calls blocked by tool_call handlers or failing before they write never get there.
+		const getTurnFileRecorder = () => this._turnFileRecorder;
 		const baseToolDefinitions = this._baseToolsOverride
 			? Object.fromEntries(
 					Object.entries(this._baseToolsOverride).map(([name, tool]) => [
@@ -3875,8 +3904,8 @@ export class AgentSession {
 					read: { autoResizeImages },
 					bash: { commandPrefix: shellCommandPrefix, shellPath, sandbox },
 					powershell: { sandbox },
-					write: { sandbox },
-					edit: { sandbox },
+					write: { sandbox, operations: recordTurnFileWrites(defaultWriteOperations, getTurnFileRecorder) },
+					edit: { sandbox, operations: recordTurnFileWrites(defaultEditOperations, getTurnFileRecorder) },
 				});
 
 		this._baseToolDefinitions = new Map(
@@ -4189,6 +4218,62 @@ export class AgentSession {
 		}
 		this._pendingBashMessages = [];
 		this._refreshFinalizedContext();
+	}
+
+	// =========================================================================
+	// Turn File Changes
+	// =========================================================================
+
+	/** Files the edit and write tools changed in each turn on the current branch, oldest first. */
+	getTurnFileChanges(): TurnFileChanges[] {
+		return readTurnFileChanges(this.sessionManager.getBranch());
+	}
+
+	/**
+	 * Restore the files a turn changed to their content before it, deleting files it added, and record the undo
+	 * on the current branch. Refuses, changing nothing, while a run is active, when the branch has no record of
+	 * the turn or it was undone, when a file was too large to snapshot, when a later turn that was not undone
+	 * changed the same files, or when a file on disk no longer matches the end of the turn. Calls run one at a time.
+	 */
+	undoTurn(turnId: string): Promise<UndoTurnResult> {
+		const result = this._turnUndoQueue.then(() => this._undoTurn(turnId));
+		this._turnUndoQueue = result.catch(() => undefined);
+		return result;
+	}
+
+	private async _undoTurn(turnId: string): Promise<UndoTurnResult> {
+		if (this._isAgentRunActive) return { kind: "refused", reason: "running", paths: [] };
+		const result = await undoTurnFiles(turnId, this.sessionManager);
+		if (result.kind === "undone") this._appendTurnFilesEntry(turnId, TURN_FILES_UNDO_ENTRY, { turnId });
+		return result;
+	}
+
+	/**
+	 * Record the files the run changed on the branch. A failure is reported to the error listeners instead of
+	 * thrown: the run has finished and must still settle.
+	 */
+	private async _recordTurnFiles(recorder: TurnFileRecorder, startMessage: AgentMessage | undefined): Promise<void> {
+		const turnId = startMessage && this._findPersistedMessageEntryId(startMessage);
+		if (!turnId) return;
+		try {
+			const record = await recorder.record(turnId, this.sessionManager);
+			if (record) this._appendTurnFilesEntry(turnId, TURN_FILES_ENTRY, record);
+		} catch (error) {
+			this._extensionRunner.emitError({
+				extensionPath: "<runtime>",
+				event: "turn_files",
+				error: error instanceof Error ? error.message : String(error),
+				stack: error instanceof Error ? error.stack : undefined,
+			});
+		}
+	}
+
+	/** Append a turn file entry and announce it with the turn's new state. */
+	private _appendTurnFilesEntry(turnId: string, customType: string, data: unknown): void {
+		const entry = this.sessionManager.getEntry(this.sessionManager.appendCustomEntry(customType, data));
+		if (entry) this._emit({ type: "entry_appended", entry });
+		const turn = this.getTurnFileChanges().find((candidate) => candidate.turnId === turnId);
+		if (turn) this._emit({ type: "turn_files", turn });
 	}
 
 	// =========================================================================

@@ -433,6 +433,29 @@ export function generateDiffString(
 	return { diff: output.join("\n"), firstChangedLine };
 }
 
+/** Changed lines past which countChangedLines stops diffing: diffLines takes time in proportion to them. */
+const COUNT_CHANGED_LINES_MAX_EDIT = 1000;
+
+/**
+ * Lines added and removed from `oldContent` to `newContent` by a line diff. A change of more than 1000
+ * lines counts as replacing every line, which bounds the cost of diffing a rewritten file.
+ */
+export function countChangedLines(oldContent: string, newContent: string): { additions: number; deletions: number } {
+	const parts = Diff.diffLines(oldContent, newContent, { maxEditLength: COUNT_CHANGED_LINES_MAX_EDIT });
+	if (!parts) {
+		const lines = (text: string) =>
+			text.length === 0 ? 0 : countLineFeeds(text, 0, text.length) + (text.endsWith("\n") ? 0 : 1);
+		return { additions: lines(newContent), deletions: lines(oldContent) };
+	}
+	let additions = 0;
+	let deletions = 0;
+	for (const part of parts) {
+		if (part.added) additions += part.count;
+		else if (part.removed) deletions += part.count;
+	}
+	return { additions, deletions };
+}
+
 /** Number of lines as `text.split("\n").length` counts them, without building the array. */
 function countLines(text: string): number {
 	return countLineFeeds(text, 0, text.length) + 1;

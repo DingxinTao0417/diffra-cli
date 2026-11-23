@@ -93,6 +93,43 @@ Session events report message updates, tool execution, queues, compaction, retri
 
 Use `agent_settled` when the host needs to know that Diffra will not continue automatically.
 
+<a id="turn-file-changes"></a>
+
+## Undoing a turn's file changes
+
+A turn is one agent run: from the prompt that starts it until the session settles, including steering and follow-up messages delivered during the run. Its id is the session entry id of the message that started it.
+
+While a turn runs, the session records every file the built-in `edit` and `write` tools change, with its content before the turn first wrote it and its content when the turn ended. Calls that a `tool_call` handler blocks or that fail before writing are not recorded. Shell commands are not tracked: a file that only a command changed is not recorded, although the end state of a recorded file includes what commands did to it during the turn. Tools that replace the built-in `edit` and `write` are not tracked either.
+
+```typescript
+session.subscribe((event) => {
+  if (event.type === "turn_files") renderEditedFiles(event.turn);
+});
+
+const latest = session.getTurnFileChanges().at(-1);
+if (latest) {
+  const result = await session.undoTurn(latest.turnId);
+  if (result.kind === "refused") console.log(result.reason, result.paths);
+}
+```
+
+- `getTurnFileChanges()` returns the turns on the current branch that changed files, oldest first. Each file has an absolute `path`, a `kind` (`added`, `modified` or `deleted`), the lines added and removed, and whether it is `undoable`.
+- `turn_files` is emitted when a turn's record is written, before `agent_settled`, and when a turn is undone. `turn` is the turn's current state.
+- `undoTurn(turnId)` writes back the content each file had before the turn and deletes the files it added; folders it created stay. It returns `{ kind: "undone", paths }`, or `{ kind: "refused", reason, paths }` without changing any file:
+
+| `reason` | Meaning |
+|---|---|
+| `running` | A run is active. |
+| `not-found` | The current branch has no record of the turn. |
+| `already-undone` | The turn was undone on this branch. |
+| `later-turn` | A later turn on the branch, not undone, changed some of the same files (`paths`). Undo it first. |
+| `changed-on-disk` | Some files (`paths`) no longer match the end of the turn. |
+| `not-undoable` | Some files (`paths`) were larger than 1 MiB, so they have no snapshot, or their snapshot was lost. |
+
+Line counts are 0 for binary files and files over 1 MiB. A change of more than 1000 lines counts as replacing every line of the file.
+
+Records are custom session entries (`diffra.turn-files`, and `diffra.turn-files-undo` for an undo), so they survive a restart and belong to their branch: tree navigation and forks see only the turns on their own branch. File contents are not stored in the session file: snapshots, named by the SHA-256 of their content, live in a `.snapshots` folder next to it (`<session>.jsonl` keeps them in `<session>.snapshots/`), or in memory for `SessionManager.inMemory()`. Undoing changes files only: the conversation, and so the model, does not learn that the files were restored.
+
 ## Configuring a session
 
 Without overrides, the factory creates a `ModelRuntime`, file-backed `SettingsManager`, persistent `SessionManager`, `DefaultResourceLoader`, and the configured default tools.
