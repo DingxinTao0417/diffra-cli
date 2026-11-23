@@ -37,7 +37,7 @@ export type PowerShellToolDetails = BashToolDetails;
 export type PowerShellToolInput = BashToolInput;
 
 export interface PowerShellToolOptions
-	extends Pick<BashToolOptions, "operations" | "exposeSessionEnvironment" | "spawnHook" | "sandbox"> {}
+	extends Pick<BashToolOptions, "operations" | "exposeSessionEnvironment" | "spawnHook" | "sandbox" | "background"> {}
 
 export function createLocalPowerShellOperations(sandbox?: SandboxPolicyResolver): PowerShellOperations {
 	return {

@@ -151,6 +151,17 @@ The MCP resource tools (`list_mcp_resources`, `list_mcp_resource_templates`, `re
 | `find` | Find paths using glob patterns |
 | `ls` | List directory contents |
 
+<a id="background-commands"></a>
+
+`bash` and `powershell` run a command in the background when the model sets `run_in_background`, for dev servers, watchers, and long builds. The call returns a task ID at once, and the command keeps running after the turn. The first background command of a session adds two tools:
+
+| Tool | Purpose |
+|---|---|
+| `bash_output` | Read the output a background command wrote since the last read, and its status: running, exited with its exit code, stopped, or failed |
+| `task_stop` | Stop a background command with its child processes, or cancel a [background agent](subagents.md#background-agents) |
+
+A command that exits by itself sends the agent a `<task-notification>` and starts a turn when the agent is idle; a stopped command sends none. Each command keeps up to 512 Ki characters of its latest output in memory (at least the last 256 Ki once it wrote more) and its full output in a file in the system temp directory. Quitting, or starting, resuming, or forking a session, kills running commands. `--tools` that names `bash` or `powershell` also allows `bash_output` and `task_stop`, and `/tasks` lists the commands.
+
 Built-in extensions add more tools. They are off by default; the MCP extension turns `codemode` and `tool_search` on when an MCP server needs them (see [MCP](mcp.md#control-tool-exposure)). To enable them yourself, name them in `--tools` or `defaultTools`.
 
 | Built-in extension | Purpose |

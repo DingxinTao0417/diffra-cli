@@ -68,7 +68,7 @@ While a foreground subagent runs, its row shows its recent tool calls, tool uses
 
 Agents run in the background unless the call sets `run_in_background: false`, the definition sets `background: false`, or the `agents.defaultBackground` setting is `false`. The call returns a `task_id` at once. A panel above the editor lists running background agents with their latest tool call. When an agent finishes, Diffra adds a `<task-notification>` message with its status, result, and usage; it starts a new turn when the main agent is idle and waits for the current run otherwise.
 
-At most `agents.maxParallelAgents` (default 10) background agents run at once; others wait in order. The model cancels one with `task_stop` (`task_id`), and `/tasks` lists them. Starting, resuming, or forking a session, and quitting, cancels running background agents.
+At most `agents.maxParallelAgents` (default 10) background agents run at once; others wait in order. The model cancels one with `task_stop` (`task_id`), which also stops [background shell commands](cli.md#background-commands), and `/tasks` lists both. Starting, resuming, or forking a session, and quitting, cancels running background agents.
 
 ## Approval
 

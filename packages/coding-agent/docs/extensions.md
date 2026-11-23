@@ -2151,6 +2151,22 @@ diffra.registerToolRenderer((toolName, next) => {
 });
 ```
 
+### diffra.registerTaskStopper(stop) / diffra.getBackgroundCommands()
+
+`registerTaskStopper()` lets the built-in `task_stop` tool stop the extension's own background tasks. `task_stop` is registered while a stopper is, and asks the stoppers about every task ID that is not one of the session's [background shell commands](cli.md#background-commands). A stopper returns the model-facing result for an ID it owns, `undefined` for other IDs, and throws when that task already finished. The built-in subagents extension uses it for background agents:
+
+```typescript
+diffra.registerTaskStopper((taskId) => {
+  const job = jobs.get(taskId);
+  if (!job) return undefined;
+  if (job.done) throw new Error(`Background task "${taskId}" is not running.`);
+  job.cancel();
+  return `Cancelled job "${taskId}".`;
+});
+```
+
+`getBackgroundCommands()` returns the session's background shell commands, as [`session.getBackgroundCommands()`](sdk.md#background-commands) does.
+
 ### diffra.getSettings()
 
 Return a copy of the effective settings, with global and project settings merged and overrides applied.
