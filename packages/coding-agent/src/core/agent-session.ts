@@ -512,7 +512,10 @@ export class AgentSession {
 	private _lastActivityOutcome: AgentActivityOutcome = "completed";
 	private _isBeforeSettle = false;
 	private _abortDuringBeforeSettle = false;
-	private _isEmittingAgentSettled = false;
+	// From the end of a run's loop until its agent_settled handlers return. The run still counts as
+	// streaming while it records its turn files, but its loop no longer reads the queues, so prompts and
+	// custom messages sent meanwhile wait in _deferredSettledActions instead of being queued into it.
+	private _isSettling = false;
 	private readonly _deferredSettledActions: Array<() => Promise<void>> = [];
 
 	private _resourceLoader: ResourceLoader;
@@ -1192,13 +1195,13 @@ export class AgentSession {
 	private async _emitAgentSettled(): Promise<void> {
 		this._cacheWarmer?.onAgentSettled();
 		this._isAgentRunActive = false;
-		this._isEmittingAgentSettled = true;
+		this._isSettling = true;
 		try {
 			const aborted = this._agentRunAbortRequested;
 			await this._extensionRunner.emit({ type: "agent_settled", aborted });
 			this._emit({ type: "agent_settled", aborted });
 		} finally {
-			this._isEmittingAgentSettled = false;
+			this._isSettling = false;
 		}
 
 		const deferred = this._deferredSettledActions.splice(0);
@@ -2085,6 +2088,7 @@ export class AgentSession {
 				await this.agent.continue();
 			}
 		} finally {
+			this._isSettling = true;
 			if (this._agentRunAbortRequested) this._finishCancelledRetry();
 			this._failedResponse = undefined;
 			this._runSystemPromptOptions = undefined;
@@ -2269,7 +2273,7 @@ export class AgentSession {
 	 * @throws Error if no model selected or no API key available (when not streaming)
 	 */
 	async prompt(text: string, options?: PromptOptions): Promise<void> {
-		if (this._isEmittingAgentSettled) {
+		if (this._isSettling) {
 			this._deferredSettledActions.push(async () => await this.prompt(text, options));
 			return;
 		}
@@ -2581,6 +2585,8 @@ export class AgentSession {
 		} satisfies CustomMessage<T>;
 		if (options?.deliverAs === "nextTurn") {
 			this._pendingNextTurnMessages.push(appMessage);
+		} else if (this._isSettling && (this.isStreaming || options?.triggerTurn)) {
+			this._deferredSettledActions.push(async () => await this.sendCustomMessage(message, options));
 		} else if (this.isStreaming && options?.triggerTurn !== false) {
 			if (options?.deliverAs === "followUp") {
 				this.agent.followUp(appMessage);
@@ -2588,10 +2594,6 @@ export class AgentSession {
 				this.agent.steer(appMessage);
 			}
 		} else if (options?.triggerTurn) {
-			if (this._isEmittingAgentSettled) {
-				this._deferredSettledActions.push(async () => await this.sendCustomMessage(message, options));
-				return;
-			}
 			await this._startRun({ messageType: "custom", message: appMessage });
 		} else if (this.isStreaming) {
 			// Appending now would put the message between an assistant tool call and its

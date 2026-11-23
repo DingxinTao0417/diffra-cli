@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- A prompt or custom message sent while a run that edited files was recording them at its end no longer sits in the queue until the next run; it runs once the run settles.
+
 ## [0.2.0] - 2026-11-22
 
 ### Breaking Changes

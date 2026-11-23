@@ -11,7 +11,7 @@ import {
 	TURN_FILES_ENTRY,
 	type UndoTurnResult,
 } from "../../src/core/turn-files.ts";
-import { createHarness, type Harness, type HarnessOptions } from "./harness.ts";
+import { createHarness, getUserTexts, type Harness, type HarnessOptions } from "./harness.ts";
 
 function write(path: string, content: string): ToolCall {
 	return fauxToolCall("write", { path, content });
@@ -147,6 +147,52 @@ describe("AgentSession turn file changes", () => {
 			const turns = harness.session.getTurnFileChanges();
 			expect(turns.map((turn) => turn.turnId)).toEqual([userEntries[0].id]);
 			expect(turns[0].files.map((change) => change.path)).toEqual([file(harness, "a.txt"), file(harness, "b.txt")]);
+		});
+
+		// The run still counts as streaming while it records its files, after its loop stopped reading the queue.
+		it("runs a prompt sent while the turn's files are recorded once the run settles", async () => {
+			const harness = await setup();
+			harness.session.subscribe((event) => {
+				if (event.type === "turn_files") void harness.session.prompt("next", { streamingBehavior: "steer" });
+			});
+			harness.appendResponses([
+				fauxAssistantMessage([write("a.txt", "a\n")], { stopReason: "toolUse" }),
+				fauxAssistantMessage("done"),
+				fauxAssistantMessage("answered next"),
+			]);
+
+			await harness.session.prompt("write");
+
+			expect(getUserTexts(harness)).toEqual(["write", "next"]);
+			expect(harness.session.getSteeringMessages()).toEqual([]);
+			expect(harness.session.isIdle).toBe(true);
+		});
+
+		it("delivers a custom message sent while the turn's files are recorded once the run settles", async () => {
+			const harness = await setup();
+			harness.session.subscribe((event) => {
+				if (event.type === "turn_files") {
+					void harness.session.sendCustomMessage(
+						{ customType: "note", content: "command ended", display: true },
+						{ triggerTurn: true },
+					);
+				}
+			});
+			harness.appendResponses([
+				fauxAssistantMessage([write("a.txt", "a\n")], { stopReason: "toolUse" }),
+				fauxAssistantMessage("done"),
+				fauxAssistantMessage("saw the note"),
+			]);
+
+			await harness.session.prompt("write");
+
+			const branch = harness.sessionManager.getBranch();
+			const note = branch.findIndex((entry) => entry.type === "custom_message" && entry.customType === "note");
+			expect(note).toBeGreaterThan(-1);
+			expect(branch.slice(note + 1)).toEqual([
+				expect.objectContaining({ type: "message", message: expect.objectContaining({ role: "assistant" }) }),
+			]);
+			expect(harness.session.isIdle).toBe(true);
 		});
 	});
 
