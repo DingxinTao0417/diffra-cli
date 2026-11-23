@@ -11,7 +11,9 @@
 - Structured decisions for hosts that render them: the optional `ExtensionUIContext` methods `approve`, `askQuestions` and `approvePlan`. Approvals carry the command or the edit's diff, why the call needs approval (mode, plan mode, auto mode, PreToolUse hook, sandbox), the "always" choice and an `explain()` on the fast model; denials can carry feedback for the model. Plan approvals carry the plan and its file in the project's `.diffra/plans/`, which the user may edit before approving, and can run the plan as a goal and switch the model and thinking level. Without these methods the built-in extensions ask with `select`, `confirm` and `input` as before.
 - `ask_user_question`, a built-in tool with which the model asks one to four questions with options and an optional recommendation; the user picks options, answers freely or has no preference, and the answers stay in the transcript. It is allowed in every approval mode, including plan mode, and subagents do not get it.
 - `explainToolCall()` explains a tool call in plain language with a given model.
+- Per-turn file snapshots: the session records the files the `edit` and `write` tools changed in each run, with their content before and after it (files up to 1 MiB, stored next to the session file, not in it). `session.getTurnFileChanges()` lists them per turn with line counts, `session.undoTurn(turnId)` restores a turn's files and refuses when a later turn changed the same files or a file changed on disk since, and the `turn_files` session event announces each record and undo. Files changed only by shell commands are not recorded.
 - The SDK exports `ApprovalMode`, `APPROVAL_MODES` and `APPROVAL_MODE_INFO`.
+- `findTrustRequiringProjectResources()` lists the project resources that make a folder need trust, for hosts that ask for it; the SDK also exports `getProjectTrustOptions()` and `getProjectTrustParentPath()`.
 
 ## [0.1.4] - 2026-11-22
 

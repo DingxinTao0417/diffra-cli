@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import lockfile from "proper-lockfile";
 import { CONFIG_DIR_NAME } from "../config.ts";
 import { canonicalizePath, pathsEqual, resolvePath } from "../utils/paths.ts";
@@ -191,24 +191,33 @@ function withTrustFileLock<T>(path: string, fn: () => T): T {
  * trusted user resource and is ignored here, even when cwd is $HOME.
  */
 export function hasTrustRequiringProjectResources(cwd: string): boolean {
+	return findTrustRequiringProjectResources(cwd).length > 0;
+}
+
+/**
+ * The project-local resources that make cwd need project trust, as paths relative to cwd with forward
+ * slashes: the trust-requiring entries under cwd/.diffra, then the nearest .agents/skills in cwd or one of
+ * its ancestors (see `hasTrustRequiringProjectResources`). Hosts show them when they ask for trust.
+ */
+export function findTrustRequiringProjectResources(cwd: string): string[] {
 	const homeDir = canonicalizePath(resolvePath(process.env.HOME || homedir()));
 	const userAgentsSkillsDir = join(homeDir, ".agents", "skills");
-	let currentDir = canonicalizePath(resolvePath(cwd));
+	const root = canonicalizePath(resolvePath(cwd));
+	const found = TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES.filter((entry) =>
+		existsSync(join(root, CONFIG_DIR_NAME, entry)),
+	).map((entry) => `${CONFIG_DIR_NAME}/${entry}`);
 
-	const configDir = join(currentDir, CONFIG_DIR_NAME);
-	if (TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES.some((entry) => existsSync(join(configDir, entry)))) {
-		return true;
-	}
-
+	let currentDir = root;
 	while (true) {
 		const agentsSkillsDir = join(currentDir, ".agents", "skills");
 		if (!pathsEqual(agentsSkillsDir, userAgentsSkillsDir) && existsSync(agentsSkillsDir)) {
-			return true;
+			found.push(relative(root, agentsSkillsDir).replaceAll("\\", "/"));
+			return found;
 		}
 
 		const parentDir = dirname(currentDir);
 		if (parentDir === currentDir) {
-			return false;
+			return found;
 		}
 		currentDir = parentDir;
 	}

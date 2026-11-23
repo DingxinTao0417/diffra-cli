@@ -414,8 +414,12 @@ export {
 } from "./core/tools/index.ts";
 export { formatReadLineRange } from "./core/tools/render-utils.ts";
 export {
+	findTrustRequiringProjectResources,
+	getProjectTrustOptions,
+	getProjectTrustParentPath,
 	hasTrustRequiringProjectResources,
 	type ProjectTrustDecision,
+	type ProjectTrustOption,
 	ProjectTrustStore,
 	type ProjectTrustStoreEntry,
 	type ProjectTrustUpdate,

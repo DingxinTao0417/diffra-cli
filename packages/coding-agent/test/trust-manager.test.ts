@@ -2,7 +2,11 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { hasTrustRequiringProjectResources, ProjectTrustStore } from "../src/core/trust-manager.ts";
+import {
+	findTrustRequiringProjectResources,
+	hasTrustRequiringProjectResources,
+	ProjectTrustStore,
+} from "../src/core/trust-manager.ts";
 
 describe("ProjectTrustStore", () => {
 	let tempDir: string;
@@ -56,6 +60,28 @@ describe("ProjectTrustStore", () => {
 			rmSync(join(cwd, ".diffra"), { recursive: true, force: true });
 			mkdirSync(join(cwd, ".agents", "skills"), { recursive: true });
 			expect(hasTrustRequiringProjectResources(cwd)).toBe(true);
+		} finally {
+			if (originalHome === undefined) {
+				delete process.env.HOME;
+			} else {
+				process.env.HOME = originalHome;
+			}
+		}
+	});
+
+	it("lists the trust-requiring project resources relative to the folder", () => {
+		const originalHome = process.env.HOME;
+		process.env.HOME = join(tempDir, "home");
+		try {
+			expect(findTrustRequiringProjectResources(cwd)).toEqual([]);
+			mkdirSync(join(cwd, ".diffra", "extensions"), { recursive: true });
+			writeFileSync(join(cwd, ".diffra", "settings.json"), "{}");
+			mkdirSync(join(tempDir, ".agents", "skills"), { recursive: true });
+			expect(findTrustRequiringProjectResources(cwd)).toEqual([
+				".diffra/settings.json",
+				".diffra/extensions",
+				"../.agents/skills",
+			]);
 		} finally {
 			if (originalHome === undefined) {
 				delete process.env.HOME;
