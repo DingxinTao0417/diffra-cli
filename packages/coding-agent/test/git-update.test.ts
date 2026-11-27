@@ -221,7 +221,7 @@ describe("DefaultPackageManager git update", () => {
 			packageManager.setProgressCallback((event) => {
 				if (event.type === "progress" && event.message) progressMessages.push(event.message);
 			});
-			const markerPath = join(agentDir, "git", "github.com", "test", ".extension.pi-update-incomplete");
+			const markerPath = join(agentDir, "git", "github.com", "test", ".extension.diffra-update-incomplete");
 
 			await packageManager.update();
 
