@@ -2,13 +2,22 @@
 
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { parseArgs } from "node:util";
 import { produceArtifactSet } from "./package-artifacts.mjs";
 import { getPublicWorkspacePackages } from "./release-packages.mjs";
 import { execNpmSync } from "./npm-command.mjs";
 
-const dryRun = process.argv.includes("--dry-run");
-const unknownArgs = process.argv.slice(2).filter((arg) => arg !== "--dry-run");
-if (unknownArgs.length > 0) throw new Error("Usage: node scripts/publish.mjs [--dry-run]");
+// --local publishes from a developer machine: npm provenance needs a CI identity, so it is left out.
+// --skip leaves a package out, e.g. @diffra-ai/env, whose daemons only CI builds.
+const { values: options } = parseArgs({
+	options: {
+		"dry-run": { type: "boolean", default: false },
+		local: { type: "boolean", default: false },
+		skip: { type: "string", multiple: true, default: [] },
+	},
+});
+const dryRun = options["dry-run"];
+const skipped = new Set(options.skip);
 
 function isPublished(name, version) {
 	try {
@@ -29,6 +38,9 @@ function isPublished(name, version) {
 
 const repoRoot = process.cwd();
 const packages = getPublicWorkspacePackages();
+for (const name of skipped) {
+	if (!packages.some((pkg) => pkg.name === name)) throw new Error(`--skip names no public package: ${name}`);
+}
 const packageByName = new Map(packages.map((pkg) => [pkg.name, pkg]));
 const versions = [...new Set(packages.map((pkg) => pkg.version))];
 if (versions.length !== 1) throw new Error(`Publish packages are not lockstep versioned: ${versions.join(", ")}`);
@@ -45,13 +57,18 @@ try {
 	for (const pkg of packageStates) {
 		console.log(`${pkg.name}@${pkg.version} ${pkg.published ? "is already published" : "is ready to publish"}: ${pkg.tarballPath}`);
 	}
-	console.log(dryRun ? "\nDry-running tarball publication with provenance.\n" : "\nAll packages packed; starting publication.\n");
+	console.log(dryRun ? `\nDry-running tarball publication${options.local ? "" : " with provenance"}.\n` : "\nAll packages packed; starting publication.\n");
 	for (const pkg of packageStates) {
+		if (skipped.has(pkg.name)) {
+			console.log(`Skipping ${pkg.name}@${pkg.version}: --skip\n`);
+			continue;
+		}
 		if (pkg.published) {
 			console.log(`Skipping ${pkg.name}@${pkg.version}: already published\n`);
 			continue;
 		}
-		const args = ["publish", pkg.tarballPath, "--access", "public", "--provenance", "--ignore-scripts"];
+		const args = ["publish", pkg.tarballPath, "--access", "public", "--ignore-scripts"];
+		if (!options.local) args.push("--provenance");
 		if (dryRun) args.push("--dry-run");
 		execNpmSync(args, {
 			cwd: packageByName.get(pkg.name).directory,
