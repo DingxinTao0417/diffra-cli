@@ -56,7 +56,7 @@ Set `disable-model-invocation: true` in frontmatter when a skill should be avail
 
 ## Built-in skills
 
-Diffra ships the `review` and `batch` skills, with `/review` and `/batch` as shortcuts. A skill of yours with the same name replaces the built-in one. See [Review, Batch, and Learn](builtin-skills.md), which also covers `/learn` for turning a document into a skill.
+Diffra ships the `review`, `batch`, `find-skills`, `grill-me`, `handoff`, `mcp-builder`, and `ui-ux-pro-max` skills, with `/review`, `/batch`, `/grill-me`, and `/handoff` as shortcuts. A skill of yours with the same name replaces the built-in one. See [Built-in Skills](builtin-skills.md), which also covers `/learn` for turning a document into a skill.
 
 ## Add it to Diffra
 

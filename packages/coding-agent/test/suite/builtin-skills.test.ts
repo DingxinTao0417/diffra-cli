@@ -11,6 +11,7 @@ describe("built-in skills", () => {
 	const harnesses: Harness[] = [];
 	const directories: string[] = [];
 	afterEach(() => {
+		vi.unstubAllEnvs();
 		while (harnesses.length > 0) harnesses.pop()?.cleanup();
 		for (const dir of directories.splice(0)) rmSync(dir, { recursive: true, force: true });
 	});
@@ -21,6 +22,8 @@ describe("built-in skills", () => {
 		directories.push(base);
 		mkdirSync(join(base, "agent"));
 		mkdirSync(join(base, "project"));
+		// The user's own ~/.agents/skills would load too, and may hold a skill of the same name.
+		vi.stubEnv("HOME", base);
 		const resourceLoader = new DefaultResourceLoader({
 			cwd: join(base, "project"),
 			agentDir: join(base, "agent"),
@@ -45,12 +48,15 @@ describe("built-in skills", () => {
 
 	const lastUserText = (context: TranscriptContext) => JSON.stringify(context.messages.at(-1));
 
-	it("offers review and batch to the model as skills", async () => {
+	it("offers the model-invoked bundled skills to the model, and not grill-me or handoff", async () => {
 		const t = await setup();
 		await t.harness.session.prompt("hello");
 		const prompt = getCurrentSystemPrompt(t.requests[0].messages);
-		expect(prompt).toContain("<name>review</name>");
-		expect(prompt).toContain("<name>batch</name>");
+		for (const name of ["review", "batch", "find-skills", "mcp-builder", "ui-ux-pro-max"]) {
+			expect(prompt).toContain(`<name>${name}</name>`);
+		}
+		expect(prompt).not.toContain("<name>grill-me</name>");
+		expect(prompt).not.toContain("<name>handoff</name>");
 	});
 
 	it("/review and /batch run their skill with the arguments", async () => {
@@ -64,6 +70,34 @@ describe("built-in skills", () => {
 		await vi.waitFor(() => expect(t.requests).toHaveLength(2));
 		expect(lastUserText(t.requests[1])).toContain("# Apply an operation to many files");
 		expect(lastUserText(t.requests[1])).toContain("add a header src/**/*.ts");
+	});
+
+	it("/grill-me and /handoff run their skill with the arguments", async () => {
+		const t = await setup();
+		await t.harness.session.prompt("/grill-me the caching plan");
+		await vi.waitFor(() => expect(t.requests).toHaveLength(1));
+		await t.harness.session.waitForIdle();
+		expect(lastUserText(t.requests[0])).toContain("# Grill me");
+		expect(lastUserText(t.requests[0])).toContain("the caching plan");
+		await t.harness.session.prompt("/handoff finish the migration");
+		await vi.waitFor(() => expect(t.requests).toHaveLength(2));
+		expect(lastUserText(t.requests[1])).toContain("# Handoff");
+		expect(lastUserText(t.requests[1])).toContain("finish the migration");
+	});
+
+	it("loads every bundled skill without diagnostics", async () => {
+		const t = await setup();
+		const { skills, diagnostics } = t.harness.session.resourceLoader.getSkills();
+		expect(diagnostics).toEqual([]);
+		expect(skills.map((skill) => skill.name).sort()).toEqual([
+			"batch",
+			"find-skills",
+			"grill-me",
+			"handoff",
+			"mcp-builder",
+			"review",
+			"ui-ux-pro-max",
+		]);
 	});
 
 	it("/learn asks for a project skill from the source, treated as data", async () => {

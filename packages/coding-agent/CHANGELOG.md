@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Five more built-in skills: `find-skills` finds and installs skills with the Skills CLI, into folders Diffra reads; `grill-me` (`/grill-me`) interviews you about a plan until every decision is settled; `handoff` (`/handoff`) writes a handoff document for another agent; `mcp-builder` guides building an MCP server and evaluates it with `diffra --print`; `ui-ux-pro-max` gives UI/UX guidance with a local search tool that needs Python 3. `grill-me` and `handoff` run only on request. Each is adapted from its upstream skill and keeps its license file.
+
 ## [0.2.1] - 2026-11-23
 
 ### Fixed

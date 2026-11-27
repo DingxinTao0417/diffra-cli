@@ -2,10 +2,10 @@
  * Built-in skills as an extension. The CLI loads it as a built-in extension; SDK users add
  * `createBuiltinSkillsExtension()` to their extension factories.
  *
- * It adds the bundled `review` and `batch` skills to the session's skills, so the model can use them,
- * with `/review` and `/batch` as shortcuts for `/skill:review` and `/skill:batch`. A project or user
- * skill of the same name wins. `/learn` asks the agent to turn a document, URL, or text into a new
- * project skill.
+ * It adds the bundled skills (`review`, `batch`, `find-skills`, `grill-me`, `handoff`, `mcp-builder`, and
+ * `ui-ux-pro-max`) to the session's skills, so the model can use them, with `/review`, `/batch`, `/grill-me`, and
+ * `/handoff` as shortcuts for their `/skill:` commands. `grill-me` and `handoff` run only on request. A project or user
+ * skill of the same name wins. `/learn` asks the agent to turn a document, URL, or text into a new project skill.
  */
 
 import { existsSync, readdirSync } from "node:fs";
@@ -20,6 +20,11 @@ const SKILL_COMMANDS = [
 		description: "Review code changes: [pr-number|pr-url|file-path] [--effort low|medium|high] [--comment] [--fix]",
 	},
 	{ name: "batch", description: "Apply one change to many files in parallel: <operation> <file-pattern>" },
+	{ name: "grill-me", description: "Interview me about a plan or design until every decision is settled: [topic]" },
+	{
+		name: "handoff",
+		description: "Write a handoff document for another agent to continue: [focus of the next session]",
+	},
 ];
 
 const LEARN_USAGE = `Usage: /learn <path|URL|text> [focus]

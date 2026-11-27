@@ -58,6 +58,8 @@ Review a session before exporting or sharing it. Sessions can contain prompts, t
 | `/goal [<objective> \| set \| edit \| pause \| resume \| clear]` | Show, set, or control a [Goal](goals.md) the agent works toward across turns |
 | `/review [target] [--effort ...] [--comment] [--fix]` | Review local changes, a pull request, or a file with the built-in [review skill](builtin-skills.md#review) |
 | `/batch <operation> <file-pattern>` | Apply one change to many files with parallel subagents ([batch skill](builtin-skills.md#batch)) |
+| `/grill-me [topic]` | Have the agent interview you about a plan or design until every decision is settled ([grill-me skill](builtin-skills.md#grill-me)) |
+| `/handoff [focus]` | Write a handoff document for a new session or another agent ([handoff skill](builtin-skills.md#handoff)) |
 | `/learn <path\|URL\|text> [focus]` | Turn a source into a project skill under `.diffra/skills/` ([details](builtin-skills.md#learn)) |
 | `/lsp` | List the [language servers](lsp.md) of the project and their status (when LSP is on) |
 | `/loop [interval] [prompt] \| list \| clear` | Run a prompt now and again on an interval or at the model's pace; see [Schedule Prompts and Loops](scheduled-tasks.md) |
