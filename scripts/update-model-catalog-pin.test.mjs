@@ -85,7 +85,7 @@ function mockDiffraDev({ live = liveRevision, failure } = {}) {
 		}
 		if (failure === "discovery-http") return new Response(null, { status: 503 });
 		return new Response(failure === "discovery-hash" ? "wrong" : bodies.get(live), {
-			headers: { "x-diffra-model-catalog-revision": failure === "discovery-revision" ? "latest" : live },
+			headers: { "x-pi-model-catalog-revision": failure === "discovery-revision" ? "latest" : live },
 		});
 	});
 	return requests;

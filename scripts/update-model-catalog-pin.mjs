@@ -33,7 +33,7 @@ async function fetchRevision(revision) {
 async function fetchLiveCatalog() {
 	const response = await fetch(`https://pi.dev/api/models?${MODEL_TYPES}`);
 	if (!response.ok) throw new Error(`Catalog discovery failed: HTTP ${response.status}`);
-	const revision = response.headers.get("x-diffra-model-catalog-revision");
+	const revision = response.headers.get("x-pi-model-catalog-revision");
 	if (typeof revision !== "string" || !REVISION_RE.test(revision)) {
 		throw new Error("Catalog discovery returned an invalid or missing revision");
 	}
