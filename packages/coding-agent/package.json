@@ -1,6 +1,6 @@
 {
 	"name": "@diffra-ai/cli",
-	"version": "0.2.2",
+	"version": "0.2.3",
 	"description": "Coding agent CLI with read, bash, edit, write tools and session management",
 	"type": "module",
 	"diffraConfig": {
@@ -41,11 +41,11 @@
 		"prepublishOnly": "npm run clean && npm run build"
 	},
 	"dependencies": {
-		"@diffra-ai/agent-core": "0.2.2",
-		"@diffra-ai/ai": "0.2.2",
-		"@diffra-ai/codemode": "0.2.2",
-		"@diffra-ai/mcp": "0.2.2",
-		"@diffra-ai/tui": "0.2.2",
+		"@diffra-ai/agent-core": "0.2.3",
+		"@diffra-ai/ai": "0.2.3",
+		"@diffra-ai/codemode": "0.2.3",
+		"@diffra-ai/mcp": "0.2.3",
+		"@diffra-ai/tui": "0.2.3",
 		"@silvia-odwyer/photon-node": "0.3.4",
 		"brace-expansion": "5.0.12",
 		"chalk": "6.0.0",
