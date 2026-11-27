@@ -41,10 +41,10 @@ For the full rule list per category (all 141 UX guidelines with rationale), read
 The tool lives in this skill's folder: run `scripts/search.py` by its quoted absolute path (the skill's folder joined with `scripts/search.py`), so the shell stays in the user's project. When saving results with `--persist` or `--output-dir`, pass the absolute project output directory.
 
 ```bash
-python3 "<skill folder>/scripts/search.py" "<query>" --domain <domain>
+python3 -B "<skill folder>/scripts/search.py" "<query>" --domain <domain>
 ```
 
-The examples below write `python scripts/search.py` for short; always expand it to the full path as above.
+The examples below write `python scripts/search.py` for short; always expand it to the interpreter with `-B` and the full path as above. `-B` stops Python from writing `__pycache__` into the skill's folder, which may be read-only or inside a signed app.
 
 ### Check for Python first
 

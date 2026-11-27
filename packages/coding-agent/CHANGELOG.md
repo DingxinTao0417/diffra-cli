@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `ui-ux-pro-max` runs its search tool with `python -B`, so Python no longer writes `__pycache__` into the skill's folder, which broke the code signature of an app that bundles Diffra.
+
 ## [0.2.2] - 2026-11-27
 
 ### Added
