@@ -1,6 +1,6 @@
 {
 	"name": "@diffra-ai/durable",
-	"version": "0.2.3",
+	"version": "0.2.4",
 	"description": "Durable conversation, task, and document runtime for Diffra",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -164,11 +164,11 @@
 		"node": ">=22.19.0"
 	},
 	"dependencies": {
-		"@diffra-ai/chord": "0.2.3",
-		"@diffra-ai/ai": "0.2.3",
-		"@diffra-ai/codemode": "0.2.3",
-		"@diffra-ai/schema": "0.2.3",
-		"@diffra-ai/telemetry": "0.2.3",
+		"@diffra-ai/chord": "0.2.4",
+		"@diffra-ai/ai": "0.2.4",
+		"@diffra-ai/codemode": "0.2.4",
+		"@diffra-ai/schema": "0.2.4",
+		"@diffra-ai/telemetry": "0.2.4",
 		"@silvia-odwyer/photon": "0.3.3",
 		"diff": "8.0.4"
 	},

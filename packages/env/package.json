@@ -1,7 +1,7 @@
 {
 	"name": "@diffra-ai/env",
 	"private": true,
-	"version": "0.2.3",
+	"version": "0.2.4",
 	"description": "Remote execution environments for Diffra Durable: a small daemon deployed over SSH and its ExecutionEnv client",
 	"type": "module",
 	"main": "./dist/index.js",
@@ -46,8 +46,8 @@
 		"node": ">=22.19.0"
 	},
 	"dependencies": {
-		"@diffra-ai/chord": "0.2.3",
-		"@diffra-ai/durable": "0.2.3"
+		"@diffra-ai/chord": "0.2.4",
+		"@diffra-ai/durable": "0.2.4"
 	},
 	"devDependencies": {
 		"vitest": "4.1.12"
