@@ -1,5 +1,6 @@
 {
 	"name": "@diffra-ai/env",
+	"private": true,
 	"version": "0.2.3",
 	"description": "Remote execution environments for Diffra Durable: a small daemon deployed over SSH and its ExecutionEnv client",
 	"type": "module",
