@@ -143,10 +143,6 @@ function compareVersions(a, b) {
 	return 0;
 }
 
-function shellQuote(value) {
-	return `'${value.replace(/'/g, `'\\''`)}'`;
-}
-
 function removeStaleWorkspaceLockEntries() {
 	const workspaceVersions = new Map(
 		getPublicWorkspacePackages().map((pkg) => [pkg.name, pkg.version]),
@@ -181,7 +177,13 @@ function stageChangedFiles() {
 		return;
 	}
 
-	run(`git add -- ${paths.map(shellQuote).join(" ")}`);
+	// Without a shell, so paths reach git unquoted on Windows too: cmd.exe keeps single quotes as part of a path.
+	console.log(`$ git add -- ${paths.join(" ")}`);
+	const result = spawnSync("git", ["add", "--", ...paths], { stdio: "inherit" });
+	if (result.status !== 0) {
+		console.error("Command failed: git add");
+		process.exit(1);
+	}
 }
 
 function bumpOrSetVersion(target) {
