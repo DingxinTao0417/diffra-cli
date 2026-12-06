@@ -150,7 +150,7 @@ describe.runIf(process.platform === "win32" && existsSync(builtHelper))("Windows
 		const { session } = await createAgentSession({
 			cwd,
 			agentDir,
-			model: getModel("anthropic", "claude-sonnet-4-5")!,
+			model: getModel("anthropic", "claude-sonnet-4-6")!,
 			settingsManager: SettingsManager.fromStorage(storage),
 			sessionManager: SessionManager.inMemory(),
 		});
