@@ -8,7 +8,7 @@ export const SETTINGS_DEFAULTS = {
 	followUpMode: "one-at-a-time",
 	compaction: {
 		enabled: true,
-		reserveTokens: 16384,
+		thresholdPercent: 80,
 		keepRecentTokens: 20000,
 	},
 	branchSummary: {

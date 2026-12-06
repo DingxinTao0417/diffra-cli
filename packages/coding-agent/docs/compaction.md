@@ -29,10 +29,10 @@ Both use closely related structured formats and track file operations cumulative
 Auto-compaction triggers when:
 
 ```
-contextTokens > contextWindow - reserveTokens
+contextTokens > contextWindow * thresholdPercent / 100
 ```
 
-By default, `reserveTokens` is 16384 tokens (configurable in `~/.diffra/agent/settings.json` or `<project-dir>/.diffra/settings.json`). It only decides when compaction starts. Summary requests use the model's output limit, reduced when needed so input and output fit the context window.
+By default, `thresholdPercent` is 80, so a model with a 200K context window compacts above 160K tokens (configurable in `~/.diffra/agent/settings.json` or `<project-dir>/.diffra/settings.json`). It only decides when compaction starts. Summary requests use the model's output limit, reduced when needed so input and output fit the context window.
 
 During a multi-turn agent run, Diffra checks the canonical projected context after tools finish and their results are appended, before starting the next assistant response. If the threshold is crossed, Diffra compacts during `prepareNextTurn`, then performs the existing catch-up steering poll before `turn_start`. It skips this between-turn check when the completed tool batch terminates the run and no queued message requires another response. Diffra also checks before a new user prompt and performs final-attempt overflow recovery after the low-level run ends.
 
@@ -422,7 +422,7 @@ Configure compaction in `~/.diffra/agent/settings.json` or `<project-dir>/.diffr
 {
   "compaction": {
     "enabled": true,
-    "reserveTokens": 16384,
+    "thresholdPercent": 80,
     "keepRecentTokens": 20000
   }
 }
@@ -431,32 +431,32 @@ Configure compaction in `~/.diffra/agent/settings.json` or `<project-dir>/.diffr
 | Setting | Default | Description |
 |---------|---------|-------------|
 | `enabled` | `true` | Enable auto-compaction |
-| `reserveTokens` | `16384` | Free context tokens below which auto-compaction starts |
+| `thresholdPercent` | `80` | Percent of the model's context window above which auto-compaction starts (integer from 1 to 100) |
 | `keepRecentTokens` | `20000` | Recent tokens to keep (not summarized) |
 
 Disable auto-compaction with `"enabled": false`. You can still compact manually with `/compact`.
 
 ### Per-model overrides
 
-Use `compaction.modelOverrides` to tune token budgets for different models:
+Use `compaction.modelOverrides` to tune the threshold and token budget for different models:
 
 ```json
 {
   "compaction": {
-    "reserveTokens": 16384,
+    "thresholdPercent": 80,
     "keepRecentTokens": 20000,
     "modelOverrides": {
       "some-provider/big-model": {
-        "reserveTokens": 400000
+        "thresholdPercent": 60
       }
     }
   }
 }
 ```
 
-For a model with a 1M context window, this override triggers compaction above 600K tokens and keeps the ordinary 20000 recent tokens. Other models retain the ordinary 16384-token reserve.
+For a model with a 1M context window, this override triggers compaction above 600K tokens and keeps the ordinary 20000 recent tokens. Other models keep the ordinary 80% threshold.
 
-Keys are exact, case-sensitive `provider/modelId` values, including any slashes within the model ID. Each `reserveTokens` and `keepRecentTokens` value falls back independently from the model override to the ordinary setting to the built-in default. Values must be non-negative safe integers. Invalid values in the matching model override produce an error when read; only omitted fields fall back to the ordinary setting. Model override entries must be objects. Invalid ordinary token settings produce an error when read, even if the active model has a valid override. Only omitted ordinary values use built-in defaults. `enabled` remains global, not model-specific.
+Keys are exact, case-sensitive `provider/modelId` values, including any slashes within the model ID. Each `thresholdPercent` and `keepRecentTokens` value falls back independently from the model override to the ordinary setting to the built-in default. `thresholdPercent` must be an integer from 1 to 100; `keepRecentTokens` must be a non-negative safe integer. Invalid values in the matching model override produce an error when read; only omitted fields fall back to the ordinary setting. Model override entries must be objects. Invalid ordinary settings produce an error when read, even if the active model has a valid override. Only omitted ordinary values use built-in defaults. `enabled` remains global, not model-specific.
 
 These resolved values are used for manual compaction, all automatic threshold checks, overflow recovery, and extension-visible `preparation.settings`. Model switches affect subsequent checks and compactions without changing ordinary settings. Compaction already in progress uses the model and settings captured for that operation. Branch summarization settings are unaffected.
 

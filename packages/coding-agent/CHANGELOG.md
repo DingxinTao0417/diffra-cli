@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Breaking Changes
+
+- Automatic compaction starts at a percentage of the model's context window: the new setting `compaction.thresholdPercent` (an integer from 1 to 100, default `80`, also allowed in `compaction.modelOverrides`) replaces `compaction.reserveTokens`, which is removed. Compaction now starts when the context exceeds `contextWindow * thresholdPercent / 100`. A `reserveTokens` left in `compaction` or in a model override is ignored, so such configs use the default 80% unless they set `thresholdPercent`. `SettingsManager.getCompactionReserveTokens()` is replaced by `getCompactionThresholdPercent(model?)` and the new setter `setCompactionThresholdPercent(percent)`, and `CompactionSettings` and `getCompactionSettings()` carry `thresholdPercent` instead of `reserveTokens`. `branchSummary.reserveTokens` is unchanged.
+
 ## [0.2.3] - 2026-11-27
 
 ### Fixed

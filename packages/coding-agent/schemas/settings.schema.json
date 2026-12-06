@@ -113,11 +113,12 @@
           "type": "boolean",
           "default": true
         },
-        "reserveTokens": {
+        "thresholdPercent": {
           "type": "integer",
-          "minimum": 0,
-          "maximum": 9007199254740991,
-          "default": 16384
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Percent of the model's context window above which automatic compaction starts.",
+          "default": 80
         },
         "keepRecentTokens": {
           "type": "integer",
@@ -131,10 +132,11 @@
             "^.*$": {
               "type": "object",
               "properties": {
-                "reserveTokens": {
+                "thresholdPercent": {
                   "type": "integer",
-                  "minimum": 0,
-                  "maximum": 9007199254740991
+                  "minimum": 1,
+                  "maximum": 100,
+                  "description": "Percent of the model's context window above which automatic compaction starts."
                 },
                 "keepRecentTokens": {
                   "type": "integer",

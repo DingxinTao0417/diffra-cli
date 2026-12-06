@@ -119,13 +119,14 @@ export interface CompactionResult<T = unknown> {
 
 export interface CompactionSettings {
 	enabled: boolean;
-	reserveTokens: number;
+	/** Percent of the model's context window above which automatic compaction starts. */
+	thresholdPercent: number;
 	keepRecentTokens: number;
 }
 
 export const DEFAULT_COMPACTION_SETTINGS: CompactionSettings = {
 	enabled: true,
-	reserveTokens: 16384,
+	thresholdPercent: 80,
 	keepRecentTokens: 20000,
 };
 
@@ -266,7 +267,7 @@ export function estimateProjectedContextTokens(
  */
 export function shouldCompact(contextTokens: number, contextWindow: number, settings: CompactionSettings): boolean {
 	if (!settings.enabled) return false;
-	return contextTokens > contextWindow - settings.reserveTokens;
+	return contextTokens > (contextWindow * settings.thresholdPercent) / 100;
 }
 
 // ============================================================================

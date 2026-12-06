@@ -100,13 +100,13 @@ describe("bug report redaction", () => {
 			redactJsonValue({
 				apiKey: "sk-123",
 				headers: { Authorization: "Bearer x", "X-Trace": "1" },
-				compaction: { reserveTokens: 16_384, keepRecentTokens: 20_000 },
+				compaction: { thresholdPercent: 80, keepRecentTokens: 20_000 },
 				baseUrl: "https://me:secret@example.com/",
 			}),
 		).toEqual({
 			apiKey: "<redacted>",
 			headers: { Authorization: "<redacted>", "X-Trace": "1" },
-			compaction: { reserveTokens: 16_384, keepRecentTokens: 20_000 },
+			compaction: { thresholdPercent: 80, keepRecentTokens: 20_000 },
 			baseUrl: "https://example.com/",
 		});
 	});

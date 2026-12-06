@@ -62,10 +62,18 @@ export const CACHE_WARMING_MODES = ["off", "streaming", "idle"] as const satisfi
 const SANDBOX_MODES = ["off", "read-only", "workspace-write"] as const satisfies readonly SandboxMode[];
 const WINDOWS_SANDBOX_BACKENDS = ["unelevated", "elevated"] as const satisfies readonly WindowsSandboxBackend[];
 
-const DEFAULT_COMPACTION_TOKEN_SETTINGS: Required<CompactionModelOverride> = {
-	reserveTokens: SETTINGS_DEFAULTS.compaction.reserveTokens,
+const DEFAULT_COMPACTION_MODEL_SETTINGS: Required<CompactionModelOverride> = {
+	thresholdPercent: SETTINGS_DEFAULTS.compaction.thresholdPercent,
 	keepRecentTokens: SETTINGS_DEFAULTS.compaction.keepRecentTokens,
 };
+
+function isTokenCount(value: unknown): value is number {
+	return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isThresholdPercent(value: unknown): value is number {
+	return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 100;
+}
 
 function isMergeableObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -873,16 +881,36 @@ export class SettingsManager {
 		this.save();
 	}
 
-	private getCompactionTokenSetting(
+	/** Sets the ordinary `compaction.thresholdPercent`; model overrides keep theirs. */
+	setCompactionThresholdPercent(percent: number): void {
+		if (!isThresholdPercent(percent)) {
+			throw new Error(
+				`Invalid compaction.thresholdPercent setting: ${String(percent)}. Expected an integer from 1 to 100.`,
+			);
+		}
+		if (!this.globalSettings.compaction) {
+			this.globalSettings.compaction = {};
+		}
+		this.globalSettings.compaction.thresholdPercent = percent;
+		this.markModified("compaction", "thresholdPercent");
+		this.save();
+	}
+
+	/**
+	 * Resolve one compaction field through the active model's override, the ordinary setting, then the
+	 * built-in default. Each layer is validated with `isValid` when read, since settings files are not
+	 * schema-checked on load.
+	 */
+	private getCompactionSetting(
 		field: keyof CompactionModelOverride,
+		isValid: (value: unknown) => value is number,
+		expected: string,
 		model?: Pick<Model<string>, "provider" | "id">,
 	): number {
 		const compaction = this.settings.compaction;
 		const ordinary = compaction?.[field];
-		if (ordinary !== undefined && (typeof ordinary !== "number" || !Number.isSafeInteger(ordinary) || ordinary < 0)) {
-			throw new Error(
-				`Invalid compaction.${field} setting: ${String(ordinary)}. Expected a non-negative safe integer.`,
-			);
+		if (ordinary !== undefined && !isValid(ordinary)) {
+			throw new Error(`Invalid compaction.${field} setting: ${String(ordinary)}. Expected ${expected}.`);
 		}
 
 		const modelKey = model ? `${model.provider}/${model.id}` : undefined;
@@ -893,31 +921,31 @@ export class SettingsManager {
 			);
 		}
 		const override = entry?.[field];
-		if (override !== undefined && (typeof override !== "number" || !Number.isSafeInteger(override) || override < 0)) {
+		if (override !== undefined && !isValid(override)) {
 			throw new Error(
-				`Invalid compaction.modelOverrides["${modelKey}"].${field} setting: ${String(override)}. Expected a non-negative safe integer.`,
+				`Invalid compaction.modelOverrides["${modelKey}"].${field} setting: ${String(override)}. Expected ${expected}.`,
 			);
 		}
-		return override ?? ordinary ?? DEFAULT_COMPACTION_TOKEN_SETTINGS[field];
+		return override ?? ordinary ?? DEFAULT_COMPACTION_MODEL_SETTINGS[field];
 	}
 
-	getCompactionReserveTokens(model?: Pick<Model<string>, "provider" | "id">): number {
-		return this.getCompactionTokenSetting("reserveTokens", model);
+	getCompactionThresholdPercent(model?: Pick<Model<string>, "provider" | "id">): number {
+		return this.getCompactionSetting("thresholdPercent", isThresholdPercent, "an integer from 1 to 100", model);
 	}
 
 	getCompactionKeepRecentTokens(model?: Pick<Model<string>, "provider" | "id">): number {
-		return this.getCompactionTokenSetting("keepRecentTokens", model);
+		return this.getCompactionSetting("keepRecentTokens", isTokenCount, "a non-negative safe integer", model);
 	}
 
-	/** Resolve each token setting through model override, ordinary setting, then built-in default. */
+	/** Resolve each per-model setting through model override, ordinary setting, then built-in default. */
 	getCompactionSettings(model?: Pick<Model<string>, "provider" | "id">): {
 		enabled: boolean;
-		reserveTokens: number;
+		thresholdPercent: number;
 		keepRecentTokens: number;
 	} {
 		return {
 			enabled: this.getCompactionEnabled(),
-			reserveTokens: this.getCompactionReserveTokens(model),
+			thresholdPercent: this.getCompactionThresholdPercent(model),
 			keepRecentTokens: this.getCompactionKeepRecentTokens(model),
 		};
 	}

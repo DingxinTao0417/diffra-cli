@@ -187,11 +187,17 @@ describe("generated configuration schemas", () => {
 	it("rejects settings values that runtime accessors reject", () => {
 		const validator = Compile(SettingsSchema);
 		for (const invalid of [
-			{ compaction: { reserveTokens: -1 } },
+			{ compaction: { thresholdPercent: 0 } },
+			{ compaction: { thresholdPercent: 101 } },
+			{ compaction: { thresholdPercent: 1.5 } },
+			{ compaction: { thresholdPercent: "80" } },
+			{ compaction: { thresholdPercent: null } },
 			{ compaction: { keepRecentTokens: 1.5 } },
+			{ compaction: { modelOverrides: { "provider/model": { thresholdPercent: 0 } } } },
+			{ compaction: { modelOverrides: { "provider/model": { thresholdPercent: 101 } } } },
 			{
 				compaction: {
-					modelOverrides: { "provider/model": { reserveTokens: Number.MAX_SAFE_INTEGER + 1 } },
+					modelOverrides: { "provider/model": { keepRecentTokens: Number.MAX_SAFE_INTEGER + 1 } },
 				},
 			},
 			{ httpIdleTimeoutMs: -1 },
@@ -205,9 +211,9 @@ describe("generated configuration schemas", () => {
 		expect(
 			validator.Check({
 				compaction: {
-					reserveTokens: 0,
+					thresholdPercent: 1,
 					keepRecentTokens: Number.MAX_SAFE_INTEGER,
-					modelOverrides: { "provider/model": { reserveTokens: 0 } },
+					modelOverrides: { "provider/model": { thresholdPercent: 100, keepRecentTokens: 0 } },
 				},
 				httpIdleTimeoutMs: 0,
 				websocketConnectTimeoutMs: "disabled",
